@@ -1,0 +1,2394 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>HC/26 — Cut Tracker</title>
+<meta name="theme-color" content="#07080C" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="HC/26 Cut" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%2307080C'/%3E%3Crect x='6' y='6' width='116' height='116' rx='24' fill='none' stroke='%23C8FF2E' stroke-width='4'/%3E%3Ctext x='64' y='78' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='48' fill='%23F1F0EA'%3EHC%3C/text%3E%3Ccircle cx='100' cy='30' r='8' fill='%23C8FF2E'/%3E%3C/svg%3E" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist+Mono:wght@400;500;600&family=Syne:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: { ink: '#07080C', bone: '#F1F0EA', ash: '#8C90A0', signal: '#C8FF2E', violet: '#8B6BFF', ice: '#7DE7FF', coral: '#FF5A4E' },
+        fontFamily: {
+          display: ['Syne', 'sans-serif'],
+          serif: ['"Instrument Serif"', 'serif'],
+          mono: ['"Geist Mono"', 'ui-monospace', 'monospace']
+        }
+      }
+    }
+  };
+</script>
+
+<style>
+  :root { --signal:#C8FF2E; --violet:#8B6BFF; --ice:#7DE7FF; --coral:#FF5A4E; --ink:#07080C; --bone:#F1F0EA; --ash:#8C90A0; }
+  html { background: var(--ink); color-scheme: dark; }
+  html.lenis, html.lenis body { height: auto; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  .lenis.lenis-stopped { overflow: hidden; }
+  body { background: var(--ink); color: var(--bone); font-family: 'Geist Mono', monospace; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  ::selection { background: var(--signal); color: var(--ink); }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.16); border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--signal); }
+
+  main, footer { position: relative; z-index: 2; }
+
+  /* ===== Atmosphere: aurora + grid + grain ===== */
+  .aurora { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .aurora i { position: absolute; border-radius: 50%; will-change: transform; transform: translateZ(0); }
+  .aurora i:nth-child(1) { width: 60vw; height: 60vw; left: -18vw; top: -22vw; background: radial-gradient(circle, rgba(139,107,255,.55), transparent 65%); animation: drift1 26s ease-in-out infinite alternate; }
+  .aurora i:nth-child(2) { width: 46vw; height: 46vw; right: -14vw; top: 18vh; background: radial-gradient(circle, rgba(200,255,46,.20), transparent 65%); animation: drift2 30s ease-in-out infinite alternate; }
+  .aurora i:nth-child(3) { width: 52vw; height: 52vw; left: 20vw; bottom: -30vw; background: radial-gradient(circle, rgba(125,231,255,.20), transparent 65%); animation: drift3 34s ease-in-out infinite alternate; }
+  @keyframes drift1 { to { transform: translate(14vw, 10vh) scale(1.15); } }
+  @keyframes drift2 { to { transform: translate(-12vw, 16vh) scale(.9); } }
+  @keyframes drift3 { to { transform: translate(-16vw, -12vh) scale(1.2); } }
+  .gridlines { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 92px 92px; -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 25%, #000 15%, transparent 78%); mask-image: radial-gradient(ellipse 80% 60% at 50% 25%, #000 15%, transparent 78%); }
+  .grain { position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: .05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+  @keyframes grain {
+    0%{transform:translate(0,0)} 17%{transform:translate(-4%,3%)} 33%{transform:translate(3%,-5%)}
+    50%{transform:translate(-6%,-2%)} 67%{transform:translate(5%,4%)} 83%{transform:translate(-2%,6%)} 100%{transform:translate(0,0)}
+  }
+
+  /* ===== Cursor ===== */
+  .cursor, .cursor-ring { position: fixed; left: 0; top: 0; pointer-events: none; border-radius: 50%; opacity: 0; transition: opacity .3s; }
+  .cursor { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--signal); z-index: 210; }
+  .cursor-ring { width: 40px; height: 40px; margin: -20px 0 0 -20px; border: 1px solid rgba(200,255,46,.55); z-index: 209;
+    transition: width .35s cubic-bezier(.2,.8,.2,1), height .35s cubic-bezier(.2,.8,.2,1), margin .35s cubic-bezier(.2,.8,.2,1), background .3s, border-color .3s, opacity .3s; }
+  .cursor-ring.big { width: 78px; height: 78px; margin: -39px 0 0 -39px; background: rgba(200,255,46,.12); border-color: rgba(200,255,46,.95); }
+  html.has-cursor .cursor, html.has-cursor .cursor-ring { opacity: 1; }
+  @media (pointer: fine) { html.has-cursor, html.has-cursor a, html.has-cursor button, html.has-cursor label, html.has-cursor select, html.has-cursor .cell { cursor: none; } }
+  @media (pointer: coarse) { .cursor, .cursor-ring { display: none; } }
+
+  /* ===== Type helpers ===== */
+  .label { font-family: 'Geist Mono', monospace; font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ash); }
+  .outline-num { font-family: 'Syne', sans-serif; font-weight: 800; line-height: .8; color: transparent; -webkit-text-stroke: 1px rgba(200,255,46,.32); }
+  .stroke-text { color: transparent; -webkit-text-stroke: 2px var(--bone); }
+  .serif-i { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; text-transform: none; letter-spacing: -.02em; }
+  .serif-i.text-signal { background: linear-gradient(100deg, var(--signal) 8%, var(--ice) 55%, var(--violet) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; padding-right: .1em; }
+  .mask-line { display: block; overflow: hidden; padding-bottom: .06em; }
+  .mask-line > span { display: block; will-change: transform; }
+  .hero-title { font-family: 'Syne', sans-serif; font-weight: 800; text-transform: uppercase; line-height: .84; letter-spacing: -.045em; font-size: clamp(3.4rem, 14.5vw, 15rem); position: relative; z-index: 5; }
+
+  /* ===== Orb ===== */
+  .orb { position: absolute; right: -4vw; top: 12vh; width: min(48vw, 680px); aspect-ratio: 1; pointer-events: none; z-index: 1; }
+  .orb::before { content: ''; position: absolute; inset: 0; border-radius: 50%; opacity: .55; -webkit-mask-image: radial-gradient(circle, #000 35%, transparent 70%); mask-image: radial-gradient(circle, #000 35%, transparent 70%); will-change: transform;
+    background: conic-gradient(from 0deg, #8B6BFF, #7DE7FF, #C8FF2E, #8B6BFF); animation: spin 22s linear infinite; }
+  .orb::after { content: ''; position: absolute; inset: 14%; border-radius: 50%; border: 1px solid rgba(255,255,255,.18);
+    background: radial-gradient(circle at 30% 24%, rgba(255,255,255,.34), transparent 24%), radial-gradient(circle at 70% 80%, rgba(7,8,12,.55), transparent 55%), linear-gradient(145deg, rgba(255,255,255,.12), rgba(255,255,255,.02));
+    box-shadow: inset 0 0 80px rgba(139,107,255,.25), 0 40px 120px -30px rgba(200,255,46,.25); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .badge-rot { position: absolute; right: 6vw; bottom: 22vh; width: 132px; height: 132px; z-index: 6; }
+  .badge-rot svg { width: 100%; height: 100%; animation: spin 18s linear infinite; }
+  .badge-rot .core { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.4rem; color: var(--signal); }
+
+  /* ===== Fields ===== */
+  .field { width: 100%; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); color: var(--bone);
+    font-family: 'Geist Mono', monospace; font-size: .92rem; padding: .7rem .9rem; outline: none; border-radius: 14px; transition: border-color .25s, box-shadow .25s, background .25s; }
+  .field:hover { border-color: rgba(255,255,255,.22); }
+  .field:focus { border-color: var(--signal); background: rgba(200,255,46,.04); box-shadow: 0 0 0 4px rgba(200,255,46,.10); }
+  .field::placeholder { color: rgba(140,144,160,.5); }
+  label + .field, label + input, label + select { margin-top: .45rem; }
+  select.field { cursor: pointer; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--ash) 50%), linear-gradient(135deg, var(--ash) 50%, transparent 50%);
+    background-position: calc(100% - 18px) 55%, calc(100% - 13px) 55%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 2.2rem; }
+  select option, select optgroup { background: #0d0f15; color: var(--bone); }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; }
+  input[type=checkbox] { accent-color: var(--signal); width: 1rem; height: 1rem; }
+
+  /* ===== Buttons ===== */
+  .btn { position: relative; isolation: isolate; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: .6rem; cursor: pointer;
+    font-family: 'Geist Mono', monospace; font-size: .72rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--bone);
+    padding: .95rem 1.6rem; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; background: rgba(255,255,255,.05);
+    transition: color .35s, border-color .35s, box-shadow .35s; white-space: nowrap; }
+  .btn::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--signal); transform: translateY(101%); transition: transform .55s cubic-bezier(.7,0,.2,1); border-radius: inherit; }
+  .btn:hover { color: var(--ink); border-color: var(--signal); box-shadow: 0 0 40px -6px rgba(200,255,46,.55); }
+  .btn:hover::before { transform: translateY(0); }
+  .btn-solid { background: var(--signal); border-color: var(--signal); color: var(--ink); box-shadow: 0 0 46px -10px rgba(200,255,46,.7); font-weight: 600; }
+  .btn-solid::before { background: var(--bone); }
+  .btn-solid:hover { border-color: var(--bone); box-shadow: 0 0 56px -6px rgba(241,240,234,.5); }
+  .btn-sm { padding: .6rem 1.05rem; font-size: .66rem; }
+  .btn-danger::before { background: var(--coral); }
+  .btn-danger:hover { border-color: var(--coral); box-shadow: 0 0 36px -8px rgba(255,90,78,.6); color: var(--ink); }
+
+  .pill { cursor: pointer; font-family: 'Geist Mono', monospace; font-size: .66rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; padding: .55rem 1rem;
+    border: 1px solid rgba(255,255,255,.12); border-radius: 999px; color: var(--ash); transition: all .25s; background: transparent; }
+  .pill:hover { color: var(--bone); border-color: rgba(255,255,255,.35); background: rgba(255,255,255,.04); }
+  .pill.active { background: var(--signal); color: var(--ink); border-color: var(--signal); box-shadow: 0 0 24px -6px rgba(200,255,46,.6); }
+  .pill.on { background: rgba(200,255,46,.12); color: var(--signal); border-color: rgba(200,255,46,.4); }
+
+  /* ===== Glass cells ===== */
+  .cell { position: relative; border-radius: 22px; background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.015));
+    border: 1px solid rgba(255,255,255,.09);     box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 24px 60px -30px rgba(0,0,0,.8); transition: border-color .4s, transform .5s cubic-bezier(.2,.8,.2,1); }
+  .cell:hover { border-color: rgba(200,255,46,.4);
+    background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(200,255,46,.12), transparent 60%), linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.015)); }
+  .tag { font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; padding: .24rem .6rem; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; color: var(--ash); }
+  .tag-red { border-color: rgba(200,255,46,.5); color: var(--signal); background: rgba(200,255,46,.08); }
+
+  .setbox { width: 3.3rem; height: 3.3rem; text-align: center; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); color: var(--bone);
+    font-family: 'Geist Mono', monospace; font-size: 1.05rem; outline: none; border-radius: 14px; transition: all .25s; }
+  .setbox:hover { border-color: rgba(255,255,255,.3); }
+  .setbox:focus { border-color: var(--signal); box-shadow: 0 0 0 4px rgba(200,255,46,.12); }
+  .setbox.hit { background: var(--signal); border-color: var(--signal); color: var(--ink); font-weight: 600; box-shadow: 0 0 26px -4px rgba(200,255,46,.7); }
+
+  .day-tab { text-align: left; cursor: pointer; padding: 1.2rem 1.3rem; border: 1px solid rgba(255,255,255,.1); border-radius: 22px; color: var(--bone);
+    background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.01)); transition: all .35s cubic-bezier(.2,.8,.2,1); }
+  .day-tab:hover { border-color: rgba(200,255,46,.55); transform: translateY(-3px); }
+  .day-tab.active { background: linear-gradient(135deg, #C8FF2E, #8CFFB0); border-color: transparent; color: var(--ink); box-shadow: 0 20px 60px -20px rgba(200,255,46,.6); }
+  .day-tab.active .label { color: rgba(7,8,12,.65); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { font-weight: 500; text-align: left; font-size: .64rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ash); padding: .9rem 1rem; border-bottom: 1px solid rgba(255,255,255,.12); position: sticky; top: 0; background: #0b0d12; }
+  td { font-size: .82rem; padding: .9rem 1rem; border-bottom: 1px solid rgba(255,255,255,.06); white-space: nowrap; }
+  tbody tr:hover td { background: rgba(200,255,46,.04); }
+
+  /* ===== Marquee ===== */
+  .marquee { will-change: transform; display: flex; width: max-content; animation: marquee 40s linear infinite; }
+  .marquee-rev { animation-direction: reverse; animation-duration: 52s; }
+  @keyframes marquee { to { transform: translateX(-50%); } }
+
+  .empty { display: grid; place-items: center; text-align: center; border: 1px dashed rgba(255,255,255,.14); border-radius: 18px; color: var(--ash); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; padding: 1.5rem; }
+  #meas-chart, #ex-chart { border: 1px solid rgba(255,255,255,.09); border-radius: 22px; padding: 22px 14px 8px; background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.01)); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+
+  .tip { position: absolute; top: 8px; pointer-events: none; opacity: 0; transition: opacity .12s; background: rgba(10,11,16,.96);     border: 1px solid rgba(255,255,255,.16); border-radius: 14px; padding: .7rem .9rem; font-size: .72rem; white-space: nowrap; z-index: 5; box-shadow: 0 20px 50px -10px rgba(0,0,0,.7); }
+
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1; transform:scale(1)} 50%{opacity:.35; transform:scale(.7)} }
+
+  .rest-box { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 90; display: none; align-items: center; gap: 1rem; padding: 1rem 1.2rem; border-radius: 22px;
+    background: rgba(10,11,16,.96); border: 1px solid rgba(200,255,46,.6); box-shadow: 0 0 60px -14px rgba(200,255,46,.5), 0 30px 70px -20px rgba(0,0,0,.8); }
+  .rest-box.on { display: flex; }
+
+  .toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translate(-50%, 20px); z-index: 95; opacity: 0; pointer-events: none; transition: all .3s;
+    background: var(--signal); color: var(--ink); font-size: .72rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; padding: .8rem 1.3rem; border-radius: 999px; box-shadow: 0 0 40px -6px rgba(200,255,46,.6); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .mobile-dock { position: fixed; left: .75rem; right: .75rem; bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)); z-index: 60;
+    background: rgba(10,11,16,.92); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: .35rem;
+    box-shadow: 0 20px 50px -10px rgba(0,0,0,.85); }
+  .mobile-dock a { flex: 1; text-align: center; padding: .55rem .4rem; border-radius: 999px; font-size: .62rem; letter-spacing: .09em; text-transform: uppercase; color: var(--ash); transition: all .2s; }
+  .mobile-dock a.on { background: var(--signal); color: var(--ink); font-weight: 600; }
+  @media (max-width: 767px) {
+    .rest-box { bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px)); right: .85rem; left: .85rem; justify-content: space-between; }
+    .toast { bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px)); }
+    footer { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
+  }
+  .sync-pill { cursor: pointer; display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .75rem; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.14); background: rgba(10,11,16,.85); font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ash); transition: all .2s; }
+  .sync-pill:hover { border-color: var(--signal); color: var(--bone); }
+  .sync-pill.synced { border-color: rgba(200,255,46,.4); color: var(--signal); }
+  .sync-pill.err { border-color: rgba(255,90,78,.55); color: var(--coral); }
+  .spin-icon { display: inline-block; animation: spin 1s linear infinite; }
+
+</style>
+</head>
+
+<body class="selection:bg-signal">
+<div class="aurora"><i></i><i></i><i></i></div>
+<div class="gridlines"></div>
+<div class="grain"></div>
+<div class="cursor" id="cursor"></div><div class="cursor-ring" id="cursor-ring"></div>
+
+<div id="loader" class="fixed inset-0 z-[300] bg-ink flex flex-col justify-between p-6 md:p-10">
+  <div class="flex justify-between label"><span>HC/26 — CUT TRACKER</span><span>CARGANDO</span></div>
+  <div id="loader-inner" class="flex items-end justify-between gap-6">
+    <div class="font-display font-extrabold leading-[.8] tracking-[-0.06em] text-[clamp(7rem,28vw,26rem)]"><span id="loader-n">000</span><span class="text-signal">%</span></div>
+    <p class="label hidden md:block max-w-[14rem] text-right leading-relaxed">Mide. Anota. Supera.<br />Tu progreso, sin ruido.</p>
+  </div>
+  <div class="h-[2px] bg-white/10"><div id="loader-bar" class="h-full bg-signal origin-left" style="transform:scaleX(0)"></div></div>
+</div>
+<script>setTimeout(function(){var l=document.getElementById('loader');if(l)l.remove();},7000);</script>
+<div id="progress-bar" class="fixed top-0 left-0 h-[2px] w-full bg-signal z-[101] origin-left" style="transform:scaleX(0)"></div>
+
+<!-- ============ HEADER ============ -->
+<header class="fixed top-0 inset-x-0 z-50 pointer-events-none">
+  <div class="flex items-center justify-between gap-4 px-5 md:px-10 pt-5">
+    <a href="#top" data-scroll class="pointer-events-auto font-display font-extrabold text-lg tracking-tight">HC<span class="text-signal">/</span>26</a>
+
+    <nav class="pointer-events-auto hidden md:flex items-center gap-1 p-1.5 rounded-full border border-white/10 bg-white/[.04] backdrop-blur-xl">
+      <a href="#medidas" data-scroll class="pill border-transparent">01 Medidas</a>
+      <a href="#entrenar" data-scroll class="pill border-transparent">02 Entrenar</a>
+      <a href="#progreso" data-scroll class="pill border-transparent">03 Progreso</a>
+      <a href="#sistema" data-scroll class="pill border-transparent">04 Sistema</a>
+    </nav>
+
+    <div class="pointer-events-auto flex items-center gap-3 label">
+      <button type="button" id="sync-pill" class="sync-pill" title="Sincronización nube iPhone ↔ PC">
+        <span class="inline-block w-2 h-2 rounded-full bg-signal pulse" id="sync-dot"></span>
+        <span id="sync-pill-txt">LOCAL</span>
+      </button>
+      <span id="clock" class="text-bone hidden sm:inline">--:--:--</span>
+    </div>
+  </div>
+</header>
+
+<!-- Mobile bottom dock (iPhone / móvil) -->
+<nav class="mobile-dock flex md:hidden items-center gap-1" id="mobile-dock" aria-label="Navegación móvil">
+  <a href="#medidas" data-scroll>Medidas</a>
+  <a href="#entrenar" data-scroll>Entrenar</a>
+  <a href="#progreso" data-scroll>Progreso</a>
+  <a href="#sistema" data-scroll>Sistema</a>
+</nav>
+
+<main id="top">
+  <!-- ============ HERO ============ -->
+  <section class="relative min-h-screen flex flex-col justify-between px-5 md:px-10 pt-28 pb-8 overflow-hidden">
+    <div class="orb" aria-hidden="true"></div>
+    <div class="badge-rot hidden md:block" aria-hidden="true">
+      <svg viewBox="0 0 200 200"><defs><path id="circ" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0"/></defs>
+        <text font-family="Geist Mono" font-size="15.5" letter-spacing="4.2" fill="#F1F0EA" fill-opacity=".85"><textPath href="#circ">DEFINICIÓN • HIPERTROFIA • CERO RUIDO • </textPath></text></svg>
+      <div class="core">↓</div>
+    </div>
+    
+
+    <div class="flex flex-wrap items-start justify-between gap-4 label" data-hero-meta>
+      <span>01 / TRACKER</span>
+      <span>FASE: <span id="hero-phase" class="text-signal">DEFINICIÓN</span></span>
+      <span id="hero-date">—</span>
+      <span class="hidden md:inline">HIPERTROFIA · DEFINICIÓN · SOBRECARGA</span>
+    </div>
+
+    <div class="hero-title-wrap my-10">
+      <h1 class="hero-title">
+        <span class="mask-line"><span>Definir</span></span>
+        <span class="mask-line md:ml-[16vw]"><span>sin <em class="serif-i text-signal font-normal" style="font-size:1.04em">perder</em></span></span>
+        <span class="mask-line md:ml-[4vw]"><span class="flex items-end gap-5 flex-wrap"><span class="stroke-text">fuerza</span><span class="text-signal">.</span>
+          <span class="label normal-case !tracking-[.1em] max-w-[16rem] leading-relaxed pb-[1.2vw] font-mono font-normal hidden lg:block" style="text-transform:uppercase;letter-spacing:.1em;font-weight:400;font-family:'Geist Mono'">
+            Mide. Anota. Supera la marca anterior. Cero ruido, solo datos.
+          </span></span></span>
+      </h1>
+    </div>
+
+    <div>
+      <div id="hero-stats" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+      <div class="flex flex-wrap items-center justify-between gap-5 mt-8">
+        <div class="flex flex-wrap gap-3">
+          <a href="#medidas" data-scroll class="btn btn-solid magnetic">Anotar medidas <span>↓</span></a>
+          <a href="#entrenar" data-scroll class="btn magnetic">Registrar entreno <span>↓</span></a>
+        </div>
+        <span class="label hidden sm:block">SCROLL ↓</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MARQUEE ============ -->
+  <div class="border-y border-white/10 py-5 overflow-hidden select-none">
+    <div class="marquee font-display font-extrabold uppercase text-4xl md:text-6xl tracking-tight whitespace-nowrap" id="marquee"></div>
+    <div class="marquee marquee-rev font-display font-extrabold uppercase text-4xl md:text-6xl tracking-tight whitespace-nowrap stroke-text mt-3" id="marquee2"></div>
+  </div>
+
+  <!-- ============ 01 MEDIDAS ============ -->
+  <section id="medidas" class="px-5 md:px-10 py-28 md:py-40">
+    <div class="flex items-end justify-between gap-6 mb-16" data-reveal>
+      <div>
+        <p class="label mb-5">01 / MEDIDAS — PESO · CINTURA · CUELLO · BÍCEPS · CAMINATA</p>
+        <h2 class="font-display font-extrabold uppercase leading-[.85] tracking-[-0.04em] text-[clamp(3rem,10vw,9.5rem)]">Medir<br /><span class="serif-i text-signal md:ml-[8vw]">el corte</span></h2>
+      </div>
+      <span class="outline-num text-[clamp(6rem,20vw,19rem)] hidden sm:block">01</span>
+    </div>
+
+    <div class="grid lg:grid-cols-12 gap-10 lg:gap-14">
+      <!-- Form -->
+      <div class="lg:col-span-4" data-reveal>
+        <form id="meas-form" class="cell p-6 md:p-8 space-y-6">
+          <input type="hidden" id="meas-edit-id" />
+          <div class="flex items-center justify-between">
+            <span class="label text-bone" id="meas-title">Nuevo registro</span>
+            <span class="label">REF. ↗ AYUNAS</span>
+          </div>
+          <div><label class="label">Fecha</label><input class="field" type="date" id="meas-date" required /></div>
+          <div class="grid grid-cols-2 gap-6">
+            <div><label class="label">Peso (kg)</label><input class="field" type="number" step="0.1" min="30" max="250" id="meas-weight" placeholder="00.0" /></div>
+            <div><label class="label">Cintura (cm)</label><input class="field" type="number" step="0.1" min="40" max="200" id="meas-waist" placeholder="00.0" /></div>
+            <div><label class="label">Cuello (cm)</label><input class="field" type="number" step="0.1" min="20" max="80" id="meas-neck" placeholder="00.0" /></div>
+            <div><label class="label">Bíceps (cm)</label><input class="field" type="number" step="0.1" min="15" max="80" id="meas-biceps" placeholder="00.0" /></div>
+            <div><label class="label">Pasos hoy</label><input class="field" type="number" step="100" min="0" max="100000" id="meas-steps" placeholder="10000" /></div>
+            <div><label class="label">Caminata (km)</label><input class="field" type="number" step="0.1" min="0" max="100" id="meas-walkkm" placeholder="auto" /></div>
+          </div>
+          <div><label class="label">Nota</label><input class="field" type="text" id="meas-note" placeholder="ayunas, post refeed..." /></div>
+
+          <div class="grid grid-cols-3 border border-white/10 divide-x divide-white/10 rounded-2xl overflow-hidden">
+            <div class="p-3"><div class="label">% Grasa</div><div class="font-display text-xl mt-1" id="prev-bf">—</div></div>
+            <div class="p-3"><div class="label">Magra</div><div class="font-display text-xl mt-1" id="prev-lbm">—</div></div>
+            <div class="p-3"><div class="label">Grasa</div><div class="font-display text-xl mt-1" id="prev-fm">—</div></div>
+          </div>
+          <div class="grid grid-cols-3 border border-white/10 divide-x divide-white/10 rounded-2xl overflow-hidden">
+            <div class="p-3"><div class="label">Pasos est.</div><div class="font-display text-lg mt-1 text-signal" id="prev-steps">—</div></div>
+            <div class="p-3"><div class="label">Dist. est.</div><div class="font-display text-lg mt-1 text-ice" id="prev-km">—</div></div>
+            <div class="p-3"><div class="label">NEAT est.</div><div class="font-display text-lg mt-1 text-violet" id="prev-kcal">—</div></div>
+          </div>
+          <p class="label !normal-case !tracking-normal leading-relaxed" id="bf-hint">% grasa por método U.S. Navy (♂). Si guardas la misma fecha 2 veces (ej. peso AM + pasos PM), se combinan.</p>
+
+          <div class="flex gap-3">
+            <button type="submit" class="btn btn-solid flex-1 magnetic" id="meas-submit">Guardar →</button>
+            <button type="button" class="btn" id="meas-cancel" style="display:none">Cancelar</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Chart + table -->
+      <div class="lg:col-span-8 space-y-10">
+        <div data-reveal>
+          <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+            <span class="label text-bone">Evolución &amp; Proyección</span>
+            <div class="flex flex-wrap gap-2" id="meas-pills">
+              <button class="pill active" data-metric="weight">Peso</button>
+              <button class="pill" data-metric="waist">Cintura</button>
+              <button class="pill" data-metric="biceps">Bíceps</button>
+              <button class="pill" data-metric="neck">Cuello</button>
+              <button class="pill" data-metric="bodyfat">% Grasa</button>
+              <button class="pill" data-metric="steps">Pasos</button>
+              <button class="pill" data-metric="walkKm">Km</button>
+            </div>
+          </div>
+
+          <!-- Series toggles & Presupuesto modal/drawer trigger -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4 text-xs">
+            <div class="flex flex-wrap items-center gap-2" id="meas-series-toggles">
+              <button class="pill active !py-1 !px-3" data-series-toggle="real" title="Tus registros reales de medición">
+                <span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background:#C8FF2E"></span>Realidad
+              </button>
+              <button class="pill active !py-1 !px-3" data-series-toggle="trend" title="Proyección según tu ritmo real de avance">
+                <span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background:#8B6BFF"></span>Ritmo actual (Proyección)
+              </button>
+              <button class="pill active !py-1 !px-3" data-series-toggle="budget" title="Tus metas presupuestadas por fecha">
+                <span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background:#7DE7FF"></span>Presupuesto (Plan)
+              </button>
+            </div>
+            <button class="btn btn-sm" id="btn-toggle-budget-drawer">
+              <span>📅 Editar Presupuesto</span>
+              <span class="text-ash ml-1 font-mono" id="budget-count-pill">(0)</span>
+            </button>
+          </div>
+
+          <div id="meas-chart"></div>
+
+          <!-- Panel comparativo: Realidad vs Esperado vs Ritmo Actual -->
+          <div id="meas-comparison-card" class="mt-5 p-5 cell"></div>
+
+          <!-- Drawer de Presupuesto editable -->
+          <div id="budget-drawer" class="cell p-6 md:p-7 mt-5 space-y-6" style="display:none">
+            <div class="flex items-center justify-between border-b border-white/10 pb-4">
+              <div>
+                <span class="label text-bone block">Presupuesto / Metas por Fecha</span>
+                <span class="label !normal-case !tracking-normal text-ash text-xs mt-1 block">Anota el valor que presupuestes para una fecha futura. Se comparará tu realidad y tu ritmo contra este plan.</span>
+              </div>
+              <button class="pill" id="btn-close-budget-drawer">✕ Cerrar</button>
+            </div>
+
+            <form id="budget-form" class="space-y-4">
+              <input type="hidden" id="budget-edit-id" />
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div>
+                  <label class="label">Fecha prevista</label>
+                  <input class="field" type="date" id="budget-date" required />
+                </div>
+                <div>
+                  <label class="label">Peso esperado (kg)</label>
+                  <input class="field" type="number" step="0.1" min="30" max="250" id="budget-weight" placeholder="ej: 81.0" />
+                </div>
+                <div>
+                  <label class="label">Cintura esperada (cm)</label>
+                  <input class="field" type="number" step="0.1" min="40" max="200" id="budget-waist" placeholder="ej: 81.5" />
+                </div>
+                <div>
+                  <label class="label">Bíceps esperado (cm)</label>
+                  <input class="field" type="number" step="0.1" min="15" max="80" id="budget-biceps" placeholder="ej: 38.5" />
+                </div>
+              </div>
+              <div class="flex flex-wrap items-end gap-3">
+                <div class="flex-1 min-w-[12rem]">
+                  <label class="label">Nota (opcional)</label>
+                  <input class="field" type="text" id="budget-note" placeholder="ej: Meta fin de mes, Refeed..." />
+                </div>
+                <div class="flex gap-2">
+                  <button type="submit" class="btn btn-solid btn-sm" id="budget-submit">Guardar Hito →</button>
+                  <button type="button" class="btn btn-sm" id="budget-cancel" style="display:none">Cancelar</button>
+                  <button type="button" class="btn btn-sm" id="btn-auto-suggest-budget" title="Calcula metas automáticas cada semana">⚡ Sugerir 4 Semanas</button>
+                </div>
+              </div>
+            </form>
+
+            <div class="border border-white/10 rounded-2xl overflow-auto bg-white/[.02] max-h-[260px]" data-lenis-prevent>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Fecha Meta</th>
+                    <th>Peso Plan</th>
+                    <th>Cintura Plan</th>
+                    <th>Bíceps Plan</th>
+                    <th>Nota</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="budget-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div data-reveal>
+          <div class="flex items-center justify-between mb-4">
+            <span class="label text-bone">Historial</span>
+            <span class="label" id="meas-count">00 registros</span>
+          </div>
+          <div class="border border-white/10 rounded-2xl overflow-auto bg-white/[.02] max-h-[360px]" data-lenis-prevent>
+            <table>
+              <thead><tr><th>Fecha</th><th>Peso</th><th>Cintura</th><th>Cuello</th><th>Bíceps</th><th>Caminata</th><th>% Grasa</th><th>Nota</th><th></th></tr></thead>
+              <tbody id="meas-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 02 ENTRENAR ============ -->
+  <section id="entrenar" class="px-5 md:px-10 py-28 md:py-40 border-t border-white/10">
+    <div class="flex items-end justify-between gap-6 mb-16" data-reveal>
+      <div>
+        <p class="label mb-5">02 / ENTRENAMIENTO — PESO × REPS POR SERIE</p>
+        <h2 class="font-display font-extrabold uppercase leading-[.85] tracking-[-0.04em] text-[clamp(3rem,10vw,9.5rem)]"><span class="serif-i text-signal">Mover</span><br /><span class="md:ml-[10vw]">el hierro</span></h2>
+      </div>
+      <span class="outline-num text-[clamp(6rem,20vw,19rem)] hidden sm:block">02</span>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-8" data-reveal>
+      <div class="flex items-center gap-4">
+        <span class="label">Semana</span>
+        <select class="field !w-auto min-w-[10rem]" id="week-select"></select>
+      </div>
+      <div class="flex gap-3">
+        <button class="btn btn-sm" id="btn-new-week">+ Nueva semana</button>
+        <button class="btn btn-sm btn-danger" id="btn-del-week">Borrar semana</button>
+      </div>
+    </div>
+
+    <div id="day-tabs" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-12" data-reveal></div>
+    <div id="workout-list" class="border-t border-white/10"></div>
+    <p class="label mt-6">↳ Los cambios se guardan solos. El peso se rellena con tu última sesión: súbelo cuando llegues al tope del rango.</p>
+  </section>
+
+  <!-- ============ 03 PROGRESO ============ -->
+  <section id="progreso" class="px-5 md:px-10 py-28 md:py-40 border-t border-white/10">
+    <div class="flex items-end justify-between gap-6 mb-16" data-reveal>
+      <div>
+        <p class="label mb-5">03 / PROGRESO — SOBRECARGA PROGRESIVA</p>
+        <h2 class="font-display font-extrabold uppercase leading-[.85] tracking-[-0.04em] text-[clamp(3rem,10vw,9.5rem)]">Superar<br /><span class="serif-i text-signal md:ml-[12vw]">la marca</span></h2>
+      </div>
+      <span class="outline-num text-[clamp(6rem,20vw,19rem)] hidden sm:block">03</span>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-5 mb-8" data-reveal>
+      <select class="field !w-auto min-w-[17rem]" id="ex-select"></select>
+      <div class="flex flex-wrap gap-2" id="ex-pills">
+        <button class="pill active" data-metric="weight_reps">Peso + Reps</button>
+        <button class="pill" data-metric="e1rm">1RM Est.</button>
+        <button class="pill" data-metric="tonnage">Tonelaje</button>
+      </div>
+    </div>
+
+    <div id="ex-kpis" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-10" data-reveal></div>
+    <div id="ex-chart" class="mb-12" data-reveal></div>
+
+    <div class="grid lg:grid-cols-12 gap-10">
+      <div class="lg:col-span-7" data-reveal>
+        <span class="label text-bone block mb-4">Detalle sesión a sesión</span>
+        <div class="border border-white/10 rounded-2xl overflow-auto bg-white/[.02] max-h-[360px]" data-lenis-prevent>
+          <table>
+            <thead><tr><th>Semana</th><th>Día</th><th>Peso</th><th>Reps</th><th>Total</th><th>1RM</th><th>Tonelaje</th></tr></thead>
+            <tbody id="ex-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="lg:col-span-5" data-reveal>
+        <span class="label text-bone block mb-4">Mejores marcas</span>
+        <div id="pr-grid" class="grid sm:grid-cols-2 gap-3"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 04 SISTEMA ============ -->
+  <section id="sistema" class="px-5 md:px-10 py-28 md:py-40 border-t border-white/10">
+    <div class="flex items-end justify-between gap-6 mb-16" data-reveal>
+      <div>
+        <p class="label mb-5">04 / SISTEMA — PERFIL · RUTINA · DATOS</p>
+        <h2 class="font-display font-extrabold uppercase leading-[.85] tracking-[-0.04em] text-[clamp(3rem,10vw,9.5rem)]">Tu<br /><span class="serif-i text-signal md:ml-[6vw]">sistema</span></h2>
+      </div>
+      <span class="outline-num text-[clamp(6rem,20vw,19rem)] hidden sm:block">04</span>
+    </div>
+
+    <div class="grid lg:grid-cols-12 gap-10 lg:gap-14">
+      <div class="lg:col-span-4 space-y-10" data-reveal>
+        <form id="prof-form" class="cell p-6 md:p-8 space-y-6">
+          <span class="label text-bone">Perfil</span>
+          <div><label class="label">Etapa</label>
+            <select class="field" id="prof-phase"><option>Definición</option><option>Mantenimiento</option><option>Volumen</option></select></div>
+          <div class="grid grid-cols-2 gap-6">
+            <div><label class="label">Altura (cm)</label><input class="field" type="number" step="0.5" min="120" max="230" id="prof-height" placeholder="175" /></div>
+            <div><label class="label">Peso objetivo (kg)</label><input class="field" type="number" step="0.1" min="40" max="200" id="prof-target" placeholder="78.0" /></div>
+            <div class="col-span-2"><label class="label">Meta pasos / día</label><input class="field" type="number" step="500" min="1000" max="50000" id="prof-target-steps" placeholder="10000" /></div>
+          </div>
+          <button class="btn btn-solid w-full magnetic" type="submit">Guardar perfil →</button>
+        </form>
+
+        <!-- Sync Nube iPhone <-> PC -->
+        <div id="sync-card" class="cell p-6 md:p-8 space-y-5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="label text-bone">Sync Nube · iPhone ↔ PC</span>
+            <span class="tag" id="sync-status-badge">LOCAL</span>
+          </div>
+          <p class="label !normal-case !tracking-normal leading-relaxed text-ash">
+            Conecta un Gist privado de GitHub (gratis) para anotar en tu iPhone y que se actualice solo en tu PC. Funciona incluso desde archivo local.
+          </p>
+          <form id="sync-form" class="space-y-4">
+            <div>
+              <label class="label">GitHub Token (permiso: gist)</label>
+              <input class="field" type="password" id="sync-token" placeholder="ghp_... o github_pat_..." autocomplete="off" />
+            </div>
+            <div>
+              <label class="label">Gist ID (vacío = crear nube nueva)</label>
+              <input class="field" type="text" id="sync-gist-id" placeholder="Se genera solo al conectar" autocomplete="off" />
+            </div>
+            <div>
+              <label class="label">URL donde abres la app en iPhone</label>
+              <input class="field" type="url" id="sync-host-url" placeholder="https://tu-tracker.netlify.app" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="submit" class="btn btn-solid btn-sm flex-1" id="btn-sync-connect">☁️ Conectar / Sync</button>
+              <button type="button" class="btn btn-sm btn-danger" id="btn-sync-disconnect" style="display:none">Desconectar</button>
+            </div>
+          </form>
+          <div id="sync-iphone-tools" class="space-y-2 pt-3 border-t border-white/10" style="display:none">
+            <button type="button" class="btn btn-sm w-full" id="btn-sync-magic">📱 Copiar Link Mágico para iPhone</button>
+            <button type="button" class="btn btn-sm w-full" id="btn-sync-shortcut">⚡ Copiar URL Atajo Salud (iPhone)</button>
+            <p class="label !normal-case !tracking-normal text-ash leading-relaxed" id="sync-last-txt">Último sync: —</p>
+          </div>
+        </div>
+
+        <div class="cell p-6 md:p-8 space-y-4">
+          <span class="label text-bone block">Datos</span>
+          <div class="flex flex-wrap gap-3">
+            <button class="btn btn-sm" id="btn-export-json">↓ JSON</button>
+            <button class="btn btn-sm" id="btn-export-csv">↓ CSV</button>
+            <label class="btn btn-sm">↑ Importar<input type="file" id="input-import" accept=".json" hidden /></label>
+          </div>
+          <button class="btn btn-sm btn-danger w-full" id="btn-reset">Borrar todo y empezar de 0</button>
+          <p class="label !normal-case !tracking-normal leading-relaxed">Tus datos se guardan localmente y (si lo activas) en tu nube privada.</p>
+        </div>
+      </div>
+
+      <div class="lg:col-span-8" data-reveal>
+        <div class="flex items-center justify-between mb-4"><span class="label text-bone">Editor de rutina</span><span class="label">Series · Rango reps · Descanso (s)</span></div>
+        <div id="routine-editor" class="space-y-5"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="px-5 md:px-10 pt-10 pb-8 border-t border-white/10 overflow-hidden">
+  <div class="font-display font-extrabold uppercase leading-[.8] tracking-[-0.06em] text-[clamp(5rem,26vw,28rem)] text-transparent select-none" style="-webkit-text-stroke:1px rgba(255,255,255,.18)">HC<span style="color:var(--signal);-webkit-text-stroke:0">/</span>26</div>
+  <div class="flex flex-wrap items-center justify-between gap-4 mt-6 label">
+    <span>© 2026 — CUT TRACKER</span><span>LOCAL + SYNC IPHONE ↔ PC</span><a href="#top" data-scroll class="hover:text-signal">VOLVER ↑</a>
+  </div>
+</footer>
+
+<!-- Rest timer + toast -->
+<div class="rest-box" id="rest-timer">
+  <div><div class="label" id="rest-label">Descanso</div><div class="font-display text-3xl" id="rest-clock">03:00</div></div>
+  <div class="flex gap-2"><button class="btn btn-sm" id="rest-add">+30s</button><button class="btn btn-sm btn-danger" id="rest-stop">✕</button></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const KEY = 'brutal_cut_tracker_v1';
+  const MUSCLES = ['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps', 'Piernas', 'Cardio', 'Core', 'Otros'];
+  const SIGNAL = '#C8FF2E', BONE = '#F1F0EA', ASH = '#8C90A0', ICE = '#7DE7FF', VIOLET = '#8B6BFF';
+
+  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const pad = n => String(n).padStart(2, '0');
+  const num = (x, d = 1) => x == null ? '—' : `<span class="cnt" data-v="${x}" data-d="${d}">${Number(x).toFixed(d)}</span>`;
+  const fmt = (n, d = 1) => (n == null || Number.isNaN(n)) ? '—' : String(Number(Number(n).toFixed(d)));
+  const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
+  const daysBetween = (iso1, iso2) => {
+    if (!iso1 || !iso2) return 0;
+    const d1 = new Date(iso1 + 'T12:00:00'), d2 = new Date(iso2 + 'T12:00:00');
+    return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+  };
+  const toISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const todayISO = () => toISO(new Date());
+  const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return toISO(d); };
+  const mondayOf = iso => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return toISO(d); };
+  const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const short = iso => { if (!iso) return '—'; const p = iso.split('-'); return `${p[2]}-${MONTHS[+p[1] - 1]}`; };
+
+  /* ---------- Rutina base (estructura, sin historial) ---------- */
+  const ex = (id, name, sets, repMin, repMax, restSec, muscle, bodyweight = false) => ({ id, name, sets, repMin, repMax, restSec, muscle, bodyweight });
+  const DEFAULT_ROUTINE = [
+    { id: 'd_pull', dayLabel: 'Lunes', name: 'Pull', exercises: [
+      ex('pull_neutras', 'Dominadas neutras', 3, 6, 10, 180, 'Espalda', true),
+      ex('pull_pronas', 'Dominadas pronas', 3, 6, 10, 180, 'Espalda', true),
+      ex('pull_remo90', 'Remo libre 90°', 3, 6, 8, 210, 'Espalda'),
+      ex('pull_remobanco', 'Remo banco', 2, 8, 10, 180, 'Espalda')] },
+    { id: 'd_push', dayLabel: 'Martes', name: 'Push', exercises: [
+      ex('push_incl', 'Press inclinado', 4, 6, 10, 210, 'Pecho'),
+      ex('push_plano', 'Press plano', 3, 6, 10, 210, 'Pecho'),
+      ex('push_lateral', 'Side-Lying Incline Lateral Raises', 4, 10, 14, 120, 'Hombros'),
+      ex('push_cerrado', 'Press cerrado', 2, 6, 10, 180, 'Tríceps'),
+      ex('push_skull', 'Skullcrusher', 2, 8, 12, 120, 'Tríceps')] },
+    { id: 'd_upper2', dayLabel: 'Jueves', name: 'Upper 2', exercises: [
+      ex('u2_pronas', 'Dominadas pronas', 4, 6, 10, 180, 'Espalda', true),
+      ex('u2_neutras', 'Dominadas neutras', 2, 6, 10, 180, 'Espalda', true),
+      ex('u2_curl_incl', 'Curl inclinado', 2, 8, 12, 120, 'Bíceps'),
+      ex('u2_curl_spider', 'Curl spider', 2, 10, 12, 120, 'Bíceps'),
+      ex('u2_lateral', 'Side-Lying Incline Lateral Raises', 4, 10, 14, 120, 'Hombros')] },
+    { id: 'd_upper1', dayLabel: 'Sábado', name: 'Upper 1', exercises: [
+      ex('u1_incl', 'Press inclinado', 3, 6, 10, 210, 'Pecho'),
+      ex('u1_cerrado', 'Press cerrado', 2, 6, 10, 180, 'Tríceps'),
+      ex('u1_remobanco', 'Remo banco', 3, 8, 10, 180, 'Espalda'),
+      ex('u1_skull', 'Skullcrusher', 2, 8, 12, 120, 'Tríceps'),
+      ex('u1_curl_incl', 'Curl inclinado', 2, 8, 12, 120, 'Bíceps'),
+      ex('u1_curl_spider', 'Curl spider', 2, 10, 12, 120, 'Bíceps')] },
+    { id: 'd_cardio', dayLabel: 'Mié/Vie/Dom', name: 'Cardio Fútbol', exercises: [
+      ex('c_z2_domyos', 'Zona 2 Base (Domyos EL 540)', 2, 30, 40, 60, 'Cardio'),
+      ex('c_hiit_rsa', 'HIIT RSA Fútbol (15s máx × 45s)', 10, 8, 12, 45, 'Cardio')] }
+  ];
+
+  const DEFAULT_BUDGETS = [
+    { id: 'b_01', date: '2026-11-16', weight: 83.7, waist: 86.2, biceps: 37.4, note: '' },
+    { id: 'b_02', date: '2026-11-19', weight: 84.1, waist: 86.4, biceps: 37.5, note: '' },
+    { id: 'b_03', date: '2026-11-23', weight: 83.8, waist: 85.9, biceps: 37.4, note: '' },
+    { id: 'b_04', date: '2026-11-26', weight: 83.5, waist: 85.6, biceps: 37.4, note: '' },
+    { id: 'b_05', date: '2026-11-30', weight: 83.2, waist: 85.2, biceps: 37.3, note: '' },
+    { id: 'b_06', date: '2026-12-03', weight: 82.9, waist: 84.9, biceps: 37.2, note: '' },
+    { id: 'b_07', date: '2026-12-07', weight: 82.6, waist: 84.4, biceps: 37.2, note: '' },
+    { id: 'b_08', date: '2026-12-10', weight: 82.3, waist: 84.1, biceps: 37.1, note: '' },
+    { id: 'b_09', date: '2026-12-14', weight: 82.0, waist: 83.7, biceps: 37.1, note: '' },
+    { id: 'b_10', date: '2026-12-17', weight: 81.7, waist: 83.4, biceps: 37.0, note: '' },
+    { id: 'b_11', date: '2026-12-21', weight: 81.4, waist: 83.0, biceps: 36.9, note: '' },
+    { id: 'b_12', date: '2026-12-24', weight: 81.1, waist: 82.7, biceps: 36.9, note: '' },
+    { id: 'b_13', date: '2026-12-28', weight: 80.8, waist: 82.2, biceps: 36.8, note: '' },
+    { id: 'b_14', date: '2026-12-31', weight: 80.5, waist: 81.9, biceps: 36.8, note: '' },
+    { id: 'b_15', date: '2027-01-04', weight: 80.2, waist: 81.5, biceps: 36.7, note: '' },
+    { id: 'b_16', date: '2027-01-07', weight: 79.9, waist: 81.2, biceps: 36.7, note: '' },
+    { id: 'b_17', date: '2027-01-11', weight: 79.6, waist: 80.8, biceps: 36.6, note: '' },
+    { id: 'b_18', date: '2027-01-14', weight: 79.3, waist: 80.5, biceps: 36.6, note: '' },
+    { id: 'b_19', date: '2027-01-18', weight: 79.0, waist: 80.0, biceps: 36.5, note: '' },
+    { id: 'b_20', date: '2027-01-21', weight: 78.7, waist: 79.7, biceps: 36.5, note: '' },
+    { id: 'b_21', date: '2027-01-25', weight: 78.4, waist: 79.3, biceps: 36.4, note: '' },
+    { id: 'b_22', date: '2027-01-28', weight: 78.1, waist: 79.0, biceps: 36.3, note: '' },
+    { id: 'b_23', date: '2027-02-01', weight: 77.8, waist: 78.6, biceps: 36.3, note: '' },
+    { id: 'b_24', date: '2027-02-04', weight: 77.5, waist: 78.3, biceps: 36.2, note: '' },
+    { id: 'b_25', date: '2027-02-08', weight: 77.2, waist: 77.8, biceps: 36.2, note: '' },
+    { id: 'b_26', date: '2027-02-11', weight: 76.9, waist: 77.5, biceps: 36.1, note: '' },
+    { id: 'b_27', date: '2027-02-15', weight: 76.6, waist: 77.1, biceps: 36.0, note: '' },
+    { id: 'b_28', date: '2027-02-18', weight: 76.3, waist: 76.8, biceps: 36.0, note: '' }
+  ];
+
+  const SYNC_KEY = 'brutal_cut_sync_v1';
+  const GIST_FILE = 'hc26-cut-tracker.json';
+
+  const newWeek = date => ({ id: uid('w_'), label: short(date), date, logs: {} });
+  const defaultState = () => ({
+    updatedAt: 0,
+    profile: { phase: 'Definición', heightCm: null, targetWeightKg: null, targetSteps: 10000 },
+    routine: clone(DEFAULT_ROUTINE),
+    measurements: [],
+    budgets: clone(DEFAULT_BUDGETS),
+    weeks: [newWeek(mondayOf(todayISO()))]
+  });
+
+  function normalizeState(p) {
+    const def = defaultState();
+    const hasFullPlan = Array.isArray(p.budgets) && p.budgets.some(b => b.date === '2027-02-18');
+    const loadedBudgets = hasFullPlan ? p.budgets : (Array.isArray(p.budgets) && p.budgets.length ? p.budgets : clone(DEFAULT_BUDGETS));
+    const hasCardio = Array.isArray(p.routine) && p.routine.some(d => d.id === 'd_cardio');
+    const loadedRoutine = Array.isArray(p.routine)
+      ? (hasCardio ? p.routine : [...p.routine, clone(DEFAULT_ROUTINE.find(d => d.id === 'd_cardio'))])
+      : clone(DEFAULT_ROUTINE);
+    const weeks = Array.isArray(p.weeks) && p.weeks.length ? p.weeks : [newWeek(mondayOf(todayISO()))];
+    return {
+      updatedAt: Number(p.updatedAt) || 0,
+      profile: { ...def.profile, ...(p.profile || {}) },
+      routine: loadedRoutine,
+      measurements: Array.isArray(p.measurements) ? p.measurements : [],
+      budgets: loadedBudgets,
+      weeks
+    };
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && Array.isArray(p.routine) && Array.isArray(p.weeks)) return normalizeState(p);
+      }
+    } catch (e) { console.warn(e); }
+    return defaultState();
+  }
+  function loadSyncCfg() {
+    try {
+      const raw = localStorage.getItem(SYNC_KEY);
+      if (raw) return { token: '', gistId: '', hostUrl: '', lastSyncAt: 0, lastSyncedVersion: 0, ...JSON.parse(raw) };
+    } catch (_) {}
+    return { token: '', gistId: '', hostUrl: '', lastSyncAt: 0, lastSyncedVersion: 0 };
+  }
+  let state = load();
+  let syncCfg = loadSyncCfg();
+  const saveSyncCfg = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg)); } catch (_) {} };
+  const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.error(e); } };
+  saveLocal();
+  const save = () => {
+    state.updatedAt = Date.now();
+    saveLocal();
+    scheduleSyncPush();
+  };
+
+  const ui = {
+    measMetric: 'weight', exMetric: 'weight_reps', exName: null,
+    weekId: state.weeks[state.weeks.length - 1].id, dayId: state.routine[0]?.id,
+    showReal: true, showTrend: true, showBudget: true,
+    syncState: 'idle', skipLoader: false
+  };
+
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  /* ---------- Cálculos ---------- */
+  const sortedMeas = () => [...state.measurements].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const lastOf = f => [...sortedMeas()].reverse().filter(m => m[f] != null);
+  const bodyweight = () => lastOf('weight')[0]?.weight ?? null;
+  const stepMeters = () => ((state.profile.heightCm || 175) * 0.415) / 100;
+  const estWalkKm = m => {
+    if (!m) return null;
+    if (m.walkKm != null && !Number.isNaN(Number(m.walkKm))) return Number(m.walkKm);
+    if (m.steps != null && !Number.isNaN(Number(m.steps))) return Number(((Number(m.steps) * stepMeters()) / 1000).toFixed(2));
+    return null;
+  };
+  const estSteps = m => {
+    if (!m) return null;
+    if (m.steps != null && !Number.isNaN(Number(m.steps))) return Math.round(Number(m.steps));
+    if (m.walkKm != null && !Number.isNaN(Number(m.walkKm))) return Math.round((Number(m.walkKm) * 1000) / stepMeters());
+    return null;
+  };
+  const estWalkKcal = (km, wKg) => {
+    if (km == null) return null;
+    const w = wKg || bodyweight() || 82;
+    return Math.round(0.72 * w * km);
+  };
+  const fmtStepsShort = n => n == null ? '—' : (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
+  const fmtStepsFull = n => n == null ? '—' : Math.round(n).toLocaleString('es-CL');
+
+  /* ---------- Cloud Sync (GitHub Secret Gist · iPhone <-> PC) ---------- */
+  let syncPushTimer = null, syncBusy = false, lastPullTs = 0;
+
+  function setSyncUI(status, msg) {
+    ui.syncState = status;
+    const pill = $('#sync-pill'), dot = $('#sync-dot'), pTxt = $('#sync-pill-txt');
+    const badge = $('#sync-status-badge'), lastTxt = $('#sync-last-txt'), tools = $('#sync-iphone-tools'), disc = $('#btn-sync-disconnect');
+    const connected = !!(syncCfg.token && syncCfg.gistId);
+    if (tools) tools.style.display = connected ? 'block' : 'none';
+    if (disc) disc.style.display = (syncCfg.token || syncCfg.gistId) ? 'inline-flex' : 'none';
+
+    const timeStr = syncCfg.lastSyncAt ? new Date(syncCfg.lastSyncAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) : '';
+    if (pill) {
+      pill.classList.remove('synced', 'err');
+      if (status === 'syncing') {
+        pTxt.innerHTML = `<span class="spin-icon">↻</span> SYNC`;
+      } else if (status === 'error') {
+        pill.classList.add('err');
+        pTxt.textContent = 'SYNC ERR';
+      } else if (connected) {
+        pill.classList.add('synced');
+        pTxt.textContent = timeStr ? `☁ ${timeStr}` : '☁ SYNC';
+      } else {
+        pTxt.textContent = 'LOCAL';
+      }
+    }
+    if (dot) {
+      dot.style.background = status === 'error' ? 'var(--coral)' : (connected ? 'var(--signal)' : 'var(--ash)');
+    }
+    if (badge) {
+      badge.className = 'tag' + (connected && status !== 'error' ? ' tag-red' : '');
+      badge.textContent = status === 'syncing' ? 'SINCRONIZANDO...' : (status === 'error' ? 'ERROR' : (connected ? 'CONECTADO' : 'LOCAL'));
+    }
+    if (lastTxt) {
+      lastTxt.textContent = msg || (syncCfg.lastSyncAt ? `Último sync: ${new Date(syncCfg.lastSyncAt).toLocaleString('es-CL')} · Gist privado activo.` : 'Conectado · listo para sincronizar.');
+    }
+  }
+
+  function mergeStates(local, remote) {
+    // Combina ediciones concurrentes (ej: pasos en iPhone + pesas en PC) sin perder datos
+    const newer = (remote.updatedAt || 0) >= (local.updatedAt || 0) ? remote : local;
+    const older = newer === remote ? local : remote;
+
+    const measMap = new Map();
+    const putMeas = (m, prefer) => {
+      if (!m || !m.date) return;
+      const cur = measMap.get(m.date);
+      if (!cur) { measMap.set(m.date, clone(m)); return; }
+      const merged = clone(cur);
+      ['weight', 'waist', 'neck', 'biceps', 'steps', 'walkKm'].forEach(k => {
+        if (m[k] != null && (prefer || merged[k] == null)) merged[k] = m[k];
+      });
+      if (m.note && (prefer || !merged.note)) merged.note = m.note;
+      measMap.set(m.date, merged);
+    };
+    (older.measurements || []).forEach(m => putMeas(m, false));
+    (newer.measurements || []).forEach(m => putMeas(m, true));
+
+    const bMap = new Map();
+    (older.budgets || []).forEach(b => bMap.set(b.date || b.id, clone(b)));
+    (newer.budgets || []).forEach(b => bMap.set(b.date || b.id, clone(b)));
+
+    const wMap = new Map();
+    (older.weeks || []).forEach(w => wMap.set(w.date, clone(w)));
+    (newer.weeks || []).forEach(w => {
+      const cur = wMap.get(w.date);
+      if (!cur) wMap.set(w.date, clone(w));
+      else {
+        const mergedLogs = { ...(cur.logs || {}), ...(w.logs || {}) };
+        wMap.set(w.date, { ...cur, ...w, logs: mergedLogs });
+      }
+    });
+
+    return normalizeState({
+      updatedAt: Date.now(),
+      profile: { ...(older.profile || {}), ...(newer.profile || {}) },
+      routine: newer.routine || older.routine,
+      measurements: Array.from(measMap.values()).sort((a, b) => (a.date || '').localeCompare(b.date || '')),
+      budgets: Array.from(bMap.values()).sort((a, b) => (a.date || '').localeCompare(b.date || '')),
+      weeks: Array.from(wMap.values()).sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+    });
+  }
+
+  async function gistReq(url, method = 'GET', body = null) {
+    const res = await fetch(url, {
+      method,
+      headers: {
+        'Authorization': `Bearer ${syncCfg.token.trim()}`,
+        'Accept': 'application/vnd.github+json',
+        ...(body ? { 'Content-Type': 'application/json' } : {})
+      },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      throw new Error(`HTTP ${res.status}${txt ? ': ' + txt.slice(0, 80) : ''}`);
+    }
+    return res.json();
+  }
+
+  async function syncPush(silent = false) {
+    if (!syncCfg.token || !syncCfg.gistId || syncBusy) return false;
+    syncBusy = true;
+    setSyncUI('syncing');
+    try {
+      await gistReq(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId.trim())}`, 'PATCH', {
+        files: { [GIST_FILE]: { content: JSON.stringify(state, null, 2) } }
+      });
+      syncCfg.lastSyncAt = Date.now();
+      syncCfg.lastSyncedVersion = state.updatedAt || Date.now();
+      saveSyncCfg();
+      setSyncUI('ok');
+      if (!silent) toast('☁️ Subido a la nube');
+      return true;
+    } catch (err) {
+      console.error('Sync push error:', err);
+      setSyncUI('error', `Error al subir: ${err.message}`);
+      if (!silent) toast('Error al sincronizar con nube');
+      return false;
+    } finally {
+      syncBusy = false;
+    }
+  }
+
+  function scheduleSyncPush() {
+    if (!syncCfg.token || !syncCfg.gistId) return;
+    clearTimeout(syncPushTimer);
+    syncPushTimer = setTimeout(() => syncPull(true), 1200);
+  }
+
+  async function syncPull(silent = false) {
+    if (!syncCfg.token || !syncCfg.gistId || syncBusy) return false;
+    clearTimeout(syncPushTimer);
+    syncBusy = true;
+    lastPullTs = Date.now();
+    setSyncUI('syncing');
+    try {
+      const data = await gistReq(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId.trim())}`, 'GET');
+      const fileObj = data.files && (data.files[GIST_FILE] || Object.values(data.files)[0]);
+      if (!fileObj || !fileObj.content) throw new Error('Gist vacío');
+      const remote = normalizeState(JSON.parse(fileObj.content));
+      const localTs = state.updatedAt || 0;
+      const remoteTs = remote.updatedAt || 0;
+      const lastVer = syncCfg.lastSyncedVersion || 0;
+      const remoteChanged = remoteTs > lastVer;
+      const localChanged = localTs > lastVer;
+
+      if (remoteChanged && localChanged && localTs !== remoteTs) {
+        state = mergeStates(state, remote);
+        saveLocal();
+        syncBusy = false;
+        await syncPush(true);
+        renderAll();
+        if (!silent) toast('☁️ Datos combinados (iPhone + PC)');
+        return true;
+      } else if (remoteChanged && (remoteTs > localTs || !localChanged)) {
+        state = remote;
+        saveLocal();
+        syncCfg.lastSyncAt = Date.now();
+        syncCfg.lastSyncedVersion = remoteTs;
+        saveSyncCfg();
+        ui.weekId = state.weeks[state.weeks.length - 1]?.id || ui.weekId;
+        renderAll();
+        setSyncUI('ok');
+        if (!silent) toast('☁️ Actualizado desde la nube');
+        return true;
+      } else if (localChanged && localTs > remoteTs) {
+        syncBusy = false;
+        await syncPush(silent);
+        return true;
+      } else {
+        syncCfg.lastSyncAt = Date.now();
+        syncCfg.lastSyncedVersion = Math.max(localTs, remoteTs);
+        saveSyncCfg();
+        setSyncUI('ok');
+        if (!silent) toast('☁️ Todo al día');
+        return true;
+      }
+    } catch (err) {
+      console.error('Sync pull error:', err);
+      setSyncUI('error', `Error al leer nube: ${err.message}`);
+      if (!silent) toast('Error al conectar con Gist');
+      return false;
+    } finally {
+      syncBusy = false;
+    }
+  }
+
+  async function syncCreateGist() {
+    syncBusy = true;
+    setSyncUI('syncing');
+    try {
+      if (!state.updatedAt) state.updatedAt = Date.now();
+      saveLocal();
+      const created = await gistReq('https://api.github.com/gists', 'POST', {
+        description: 'HC/26 Cut Tracker — Sync privado iPhone ↔ PC',
+        public: false,
+        files: { [GIST_FILE]: { content: JSON.stringify(state, null, 2) } }
+      });
+      syncCfg.gistId = created.id;
+      syncCfg.lastSyncAt = Date.now();
+      syncCfg.lastSyncedVersion = state.updatedAt;
+      saveSyncCfg();
+      renderSystem();
+      setSyncUI('ok', `Nube privada creada (${created.id.slice(0, 8)}…)`);
+      toast('☁️ Nube privada creada y sincronizada');
+      return true;
+    } catch (err) {
+      console.error('Create gist error:', err);
+      setSyncUI('error', `Error creando Gist: ${err.message}`);
+      toast('Revisa que tu Token tenga permiso "gist"');
+      return false;
+    } finally {
+      syncBusy = false;
+    }
+  }
+
+  function processIncomingUrl() {
+    // 1. Auto-vinculación desde Link Mágico (#sync=...)
+    if (location.hash && location.hash.startsWith('#sync=')) {
+      try {
+        const b64 = decodeURIComponent(location.hash.slice(6));
+        const parsed = JSON.parse(atob(b64));
+        if (parsed.t && parsed.g) {
+          syncCfg.token = parsed.t;
+          syncCfg.gistId = parsed.g;
+          if (location.protocol.startsWith('http')) syncCfg.hostUrl = location.origin + location.pathname;
+          saveSyncCfg();
+          ui.skipLoader = true;
+          history.replaceState(null, '', location.pathname + location.search);
+          toast('📱 Dispositivo vinculado · sincronizando...');
+        }
+      } catch (e) { console.warn('Link mágico inválido', e); }
+    }
+
+    // 2. Registro rápido desde Atajos de iPhone (?steps=10500&weight=83.2&walkKm=7.5...)
+    const qs = new URLSearchParams(location.search);
+    const hasQuick = ['steps', 'walkKm', 'weight', 'waist', 'neck', 'biceps'].some(k => qs.has(k));
+    if (hasQuick) {
+      const pNum = k => {
+        const v = qs.get(k);
+        if (v == null || v.trim() === '') return null;
+        const n = parseFloat(v.replace(',', '.'));
+        return Number.isFinite(n) ? n : null;
+      };
+      const date = qs.get('date') || todayISO();
+      const incoming = {
+        date,
+        weight: pNum('weight'),
+        waist: pNum('waist'),
+        neck: pNum('neck'),
+        biceps: pNum('biceps'),
+        steps: pNum('steps') != null ? Math.round(pNum('steps')) : null,
+        walkKm: pNum('walkKm'),
+        note: qs.get('note') || ''
+      };
+      if ([incoming.weight, incoming.waist, incoming.neck, incoming.biceps, incoming.steps, incoming.walkKm].some(v => v != null)) {
+        upsertDailyMeasurement(incoming);
+        ui.skipLoader = true;
+        if (incoming.steps != null || incoming.walkKm != null) ui.measMetric = 'steps';
+        history.replaceState(null, '', location.pathname);
+        setTimeout(() => {
+          toast('⚡ Métricas anotadas desde Atajo');
+          $('#medidas')?.scrollIntoView({ behavior: 'smooth' });
+        }, 300);
+      }
+    }
+  }
+
+  function upsertDailyMeasurement(entry, editId = '') {
+    if (editId) {
+      const idx = state.measurements.findIndex(x => x.id === editId);
+      if (idx >= 0) { state.measurements[idx] = { ...entry, id: editId }; save(); return 'updated'; }
+    }
+    const sameDayIdx = state.measurements.findIndex(x => x.date === entry.date);
+    if (sameDayIdx >= 0) {
+      const cur = state.measurements[sameDayIdx];
+      const merged = { ...cur };
+      ['weight', 'waist', 'neck', 'biceps', 'steps', 'walkKm'].forEach(k => {
+        if (entry[k] != null) merged[k] = entry[k];
+      });
+      if (entry.note) merged.note = cur.note && cur.note !== entry.note ? `${cur.note} · ${entry.note}` : entry.note;
+      state.measurements[sameDayIdx] = merged;
+      save();
+      return 'merged';
+    }
+    state.measurements.push({ ...entry, id: entry.id || uid('m_') });
+    save();
+    return 'created';
+  }
+
+  function generateAppleTouchIcon() {
+    try {
+      const cv = document.createElement('canvas');
+      cv.width = 180; cv.height = 180;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#07080C'; ctx.fillRect(0, 0, 180, 180);
+      const grad = ctx.createRadialGradient(145, 35, 5, 145, 35, 130);
+      grad.addColorStop(0, 'rgba(200,255,46,0.35)');
+      grad.addColorStop(0.5, 'rgba(139,107,255,0.2)');
+      grad.addColorStop(1, 'rgba(7,8,12,0)');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 180, 180);
+      ctx.strokeStyle = '#C8FF2E'; ctx.lineWidth = 4;
+      ctx.strokeRect(10, 10, 160, 160);
+      ctx.fillStyle = '#F1F0EA'; ctx.font = '800 62px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('HC', 78, 92);
+      ctx.fillStyle = '#C8FF2E'; ctx.font = '700 32px monospace';
+      ctx.fillText('/26', 134, 98);
+      const link = document.createElement('link');
+      link.rel = 'apple-touch-icon';
+      link.href = cv.toDataURL('image/png');
+      document.head.appendChild(link);
+    } catch (_) {}
+  }
+
+  function navyBF(waist, neck, h) {
+    if (!waist || !neck || !h || waist <= neck) return null;
+    const bf = 495 / (1.0324 - 0.19077 * Math.log10(waist - neck) + 0.15456 * Math.log10(h)) - 450;
+    return Number.isFinite(bf) ? Math.min(60, Math.max(2, bf)) : null;
+  }
+  const effW = (x, w) => w == null ? null : (x.bodyweight ? (bodyweight() ?? 0) + w : w);
+  const epley = (w, reps) => {
+    if (w == null || !reps?.length) return null;
+    let b = 0; reps.forEach(r => { const e = r === 1 ? w : w * (1 + r / 30); if (e > b) b = e; });
+    return b > 0 ? b : null;
+  };
+  const sum = a => a.reduce((x, y) => x + y, 0);
+  const sortWeeks = () => state.weeks.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const curWeek = () => state.weeks.find(w => w.id === ui.weekId) || state.weeks[state.weeks.length - 1];
+  const findEx = id => { for (const d of state.routine) { const x = d.exercises.find(e => e.id === id); if (x) return { d, x }; } return null; };
+  function findPrev(exId, weekId) {
+    const i = state.weeks.findIndex(w => w.id === weekId);
+    for (let k = (i < 0 ? state.weeks.length : i) - 1; k >= 0; k--) {
+      const l = state.weeks[k].logs[exId];
+      if (l && (l.reps?.length || l.weight != null)) return { week: state.weeks[k], log: l };
+    }
+    return null;
+  }
+  function sessionsCount() {
+    let n = 0;
+    state.weeks.forEach(w => state.routine.forEach(d => { if (d.exercises.some(x => w.logs[x.id]?.reps?.length)) n++; }));
+    return n;
+  }
+
+  /* ---------- Gráfico SVG ---------- */
+  function dom(vals) {
+    const v = vals.filter(x => x != null && !Number.isNaN(x));
+    if (!v.length) return [0, 10];
+    let mn = Math.min(...v), mx = Math.max(...v);
+    if (mn === mx) { const p = mn === 0 ? 5 : Math.max(1, Math.abs(mn) * .1); return [mn - p, mx + p]; }
+    const s = mx - mn; return [mn - s * .15, mx + s * .15];
+  }
+  const tick = v => Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('es-CL') : (Math.abs(v) >= 100 ? String(Math.round(v)) : String(Number(v.toFixed(1))));
+  const axisTick = v => Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(1)}k` : (Math.abs(v) >= 100 ? String(Math.round(v)) : String(Number(v.toFixed(1))));
+
+  function smooth(p) {
+    if (p.length < 3) return p.map((q, i) => `${i ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(' ');
+    const n = p.length, dx = [], m = [], t = [];
+    for (let i = 0; i < n - 1; i++) { dx[i] = p[i + 1].x - p[i].x; m[i] = (p[i + 1].y - p[i].y) / (dx[i] || 1); }
+    t[0] = m[0]; t[n - 1] = m[n - 2];
+    for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+    for (let i = 0; i < n - 1; i++) {
+      if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+      const a = t[i] / m[i], b = t[i + 1] / m[i], s = a * a + b * b;
+      if (s > 9) { const k = 3 / Math.sqrt(s); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+    }
+    let d = `M${p[0].x.toFixed(1)} ${p[0].y.toFixed(1)}`;
+    for (let i = 0; i < n - 1; i++) { const h = dx[i] / 3; d += ` C${(p[i].x + h).toFixed(1)} ${(p[i].y + t[i] * h).toFixed(1)} ${(p[i + 1].x - h).toFixed(1)} ${(p[i + 1].y - t[i + 1] * h).toFixed(1)} ${p[i + 1].x.toFixed(1)} ${p[i + 1].y.toFixed(1)}`; }
+    return d;
+  }
+
+  function lineChart(el, o) {
+    if (!el) return;
+    const labels = o.labels || [], S = o.series || [], H = o.height || 300, W = Math.max((el.clientWidth || 628) - 28, 300);
+    const has = S.some(s => s.data.some(v => v != null && !Number.isNaN(v)));
+    if (!labels.length || !has) {
+      el.innerHTML = `<div class="empty" style="height:${H}px"><div><div class="font-display text-5xl text-white/10 mb-3">00</div>${esc(o.empty || 'Sin datos todavía')}</div></div>`;
+      return;
+    }
+    const right = S.some(s => s.axis === 'r' && s.data.some(v => v != null));
+    const P = { t: 18, r: right ? 50 : 16, b: 30, l: 46 }, pw = W - P.l - P.r, ph = H - P.t - P.b;
+    const L = [], R = [];
+    S.forEach(s => s.data.forEach(v => { if (v != null && !Number.isNaN(v)) (s.axis === 'r' ? R : L).push(v); }));
+    if (o.ref != null) L.push(o.ref);
+    const dl = dom(L), dr = right ? dom(R) : [0, 1];
+    const xAt = i => labels.length === 1 ? P.l + pw / 2 : P.l + i / (labels.length - 1) * pw;
+    const yAt = (v, ax) => { const [a, b] = ax === 'r' ? dr : dl; return P.t + ph - (v - a) / ((b - a) || 1) * ph; };
+    const id = 'g' + Math.random().toString(36).slice(2, 7);
+
+    let grid = '';
+    for (let t = 0; t <= 4; t++) {
+      const y = P.t + ph - t / 4 * ph;
+      grid += `<line x1="${P.l}" x2="${P.l + pw}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".07"/>`;
+      grid += `<text x="${P.l - 8}" y="${y + 4}" text-anchor="end" fill="${ASH}" font-size="10" font-family="Geist Mono">${axisTick(dl[0] + t / 4 * (dl[1] - dl[0]))}</text>`;
+      if (right) grid += `<text x="${P.l + pw + 8}" y="${y + 4}" fill="${ASH}" font-size="10" font-family="Geist Mono">${axisTick(dr[0] + t / 4 * (dr[1] - dr[0]))}</text>`;
+    }
+    const step = Math.max(1, Math.ceil(labels.length / Math.max(3, Math.floor(pw / 78))));
+    let xl = '';
+    labels.forEach((l, i) => { if (i % step === 0 || i === labels.length - 1) xl += `<text x="${xAt(i)}" y="${H - 8}" text-anchor="middle" fill="${ASH}" font-size="10" font-family="Geist Mono">${esc(l)}</text>`; });
+
+    let ref = '';
+    if (o.ref != null) {
+      const ry = yAt(o.ref, 'l');
+      ref = `<line x1="${P.l}" x2="${P.l + pw}" y1="${ry}" y2="${ry}" stroke="${BONE}" stroke-opacity=".45" stroke-dasharray="2 5"/><text x="${P.l + pw}" y="${ry - 6}" text-anchor="end" fill="${BONE}" fill-opacity=".7" font-size="10" font-family="Geist Mono">${esc(o.refLabel || '')}</text>`;
+    }
+
+    let defs = '', paths = '', dots = '';
+    S.forEach((s, si) => {
+      const pts = []; s.data.forEach((v, i) => { if (v != null && !Number.isNaN(v)) pts.push({ x: xAt(i), y: yAt(v, s.axis), v }); });
+      if (!pts.length) return;
+      const col = s.color;
+      const line = smooth(pts);
+      if (s.area !== false && pts.length > 1) {
+        defs += `<linearGradient id="${id}${si}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient>`;
+        paths += `<path d="${line} L${pts[pts.length - 1].x} ${P.t + ph} L${pts[0].x} ${P.t + ph}Z" fill="url(#${id}${si})"/>`;
+      }
+      if (pts.length > 1) paths += `<path d="${line}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? `stroke-dasharray="${s.dashArray || '6 5'}"` : ''}/>`;
+      pts.forEach(p => dots += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${s.dotRadius || 4.2}" fill="#07080C" stroke="${col}" stroke-width="2"/>`);
+    });
+
+    el.innerHTML = `<div class="relative" style="height:${H}px"><svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;overflow:visible">
+      <defs>${defs}</defs>${grid}${ref}${xl}${paths}
+      <line class="hl" y1="${P.t}" y2="${P.t + ph}" stroke="${SIGNAL}" stroke-opacity=".6" style="display:none"/>${dots}<g class="hd"></g>
+      <rect class="hit" x="${P.l}" y="${P.t}" width="${pw}" height="${ph}" fill="transparent" style="cursor:crosshair"/></svg><div class="tip"></div></div>`;
+
+    const svg = $('svg', el), hit = $('.hit', el), hl = $('.hl', el), hd = $('.hd', el), tip = $('.tip', el);
+    const move = cx => {
+      const r = svg.getBoundingClientRect(), rx = (cx - r.left) * (W / r.width);
+      let ni = 0, md = Infinity; labels.forEach((_, i) => { const d = Math.abs(xAt(i) - rx); if (d < md) { md = d; ni = i; } });
+      const x = xAt(ni); hl.setAttribute('x1', x); hl.setAttribute('x2', x); hl.style.display = 'block';
+      let dh = '', rows = `<div class="label text-bone mb-1">${esc(labels[ni])}</div>`, any = false;
+      S.forEach(s => {
+        const v = s.data[ni]; if (v == null || Number.isNaN(v)) return; any = true;
+        dh += `<circle cx="${x}" cy="${yAt(v, s.axis)}" r="6.5" fill="${s.color}" style="filter:drop-shadow(0 0 10px ${s.color})"/>`;
+        rows += `<div style="display:flex;gap:14px;justify-content:space-between"><span style="color:${s.color}">■ ${esc(s.name)}</span><strong>${tick(v)} ${esc(s.unit || '')}</strong></div>`;
+      });
+      if (!any) rows += `<div style="color:${ASH}">sin registro</div>`;
+      hd.innerHTML = dh; tip.innerHTML = rows; tip.style.opacity = 1;
+      const px = x / W * r.width;
+      tip.style.left = (px > r.width * .6 ? Math.max(4, px - tip.offsetWidth - 14) : px + 14) + 'px';
+    };
+    hit.addEventListener('mousemove', e => move(e.clientX));
+    hit.addEventListener('touchmove', e => e.touches[0] && move(e.touches[0].clientX), { passive: true });
+    hit.addEventListener('mouseleave', () => { hl.style.display = 'none'; hd.innerHTML = ''; tip.style.opacity = 0; });
+  }
+
+  /* ---------- Hero ---------- */
+  function deltaTxt(arr, f, unit, lowerGood) {
+    if (arr.length < 2) return `<span class="text-ash">${arr.length ? 'PRIMER REGISTRO' : 'SIN REGISTRO'}</span>`;
+    const d = arr[0][f] - arr[1][f];
+    if (Math.abs(d) < .05) return `<span class="text-ash">= SIN CAMBIO</span>`;
+    const good = lowerGood ? d < 0 : d > 0;
+    return `<span class="${good ? 'text-signal' : 'text-ash'}">${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d), 1)} ${unit}</span>`;
+  }
+  function renderHero() {
+    $('#hero-phase').textContent = (state.profile.phase || 'Definición').toUpperCase();
+    $('#hero-date').textContent = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase();
+    const w = lastOf('weight'), wa = lastOf('waist'), bi = lastOf('biceps');
+    const walkList = [...sortedMeas()].reverse().filter(m => estSteps(m) != null);
+    const lastWalk = walkList[0] || null;
+    const walk7 = walkList.slice(0, 7);
+    const avgSteps7 = walk7.length ? Math.round(sum(walk7.map(m => estSteps(m))) / walk7.length) : null;
+    const goalSteps = state.profile.targetSteps || 10000;
+    const full = [...sortedMeas()].reverse().find(m => m.waist != null && m.neck != null);
+    const bf = full ? navyBF(full.waist, full.neck, state.profile.heightCm) : null;
+    const target = state.profile.targetWeightKg;
+    const lastStepsVal = lastWalk ? estSteps(lastWalk) : null;
+    const lastKmVal = lastWalk ? estWalkKm(lastWalk) : null;
+    const walkSub = lastWalk
+      ? `<span class="${lastStepsVal >= goalSteps ? 'text-signal' : 'text-ash'}">${fmt(lastKmVal, 1)} KM</span> <span class="text-ash">· PROM ${fmtStepsShort(avgSteps7)}</span>`
+      : `<span class="text-ash">META ${fmtStepsShort(goalSteps)}/DÍA</span>`;
+
+    const cells = [
+      ['Peso', w[0] ? num(w[0].weight) : '—', 'kg', deltaTxt(w, 'weight', 'kg', true) + (target ? ` <span class="text-ash">· META ${fmt(target)}</span>` : '')],
+      ['Cintura', wa[0] ? num(wa[0].waist) : '—', 'cm', deltaTxt(wa, 'waist', 'cm', true)],
+      ['Bíceps', bi[0] ? num(bi[0].biceps) : '—', 'cm', deltaTxt(bi, 'biceps', 'cm', false)],
+      ['Caminata', lastStepsVal != null ? fmtStepsShort(lastStepsVal) : '—', lastStepsVal != null ? 'pasos' : '', walkSub],
+      ['% Grasa est.', bf != null ? num(bf) : '—', '%', bf != null ? `<span class="text-ash">NAVY · MAGRA ${fmt((full.weight ?? bodyweight()) * (1 - bf / 100))} kg</span>` : '<span class="text-ash">CINTURA + CUELLO + ALTURA</span>'],
+      ['Sesiones', pad(sessionsCount()), '', `<span class="text-ash">${pad(state.measurements.length)} MEDIDAS</span>`]
+    ];
+    $('#hero-stats').innerHTML = cells.map(([l, v, u, d]) => `
+      <div class="cell p-4 md:p-6 flex flex-col justify-between min-h-[10.5rem]">
+        <div class="label">${l}</div>
+        <div class="font-display font-extrabold tracking-tighter text-5xl md:text-6xl mt-3">${v}<span class="text-lg text-ash ml-1 font-normal font-mono">${u}</span></div>
+        <div class="label mt-3 !tracking-[.08em]">${d}</div>
+      </div>`).join('');
+  }
+
+  /* ---------- Medidas ---------- */
+  function metricCfg(m) {
+    const h = state.profile.heightCm;
+    const goalSteps = state.profile.targetSteps || 10000;
+    const goalKm = Number(((goalSteps * stepMeters()) / 1000).toFixed(1));
+    return ({
+      weight: { name: 'Peso', unit: 'kg', get: x => x.weight, ref: state.profile.targetWeightKg, refLabel: state.profile.targetWeightKg ? `META ${state.profile.targetWeightKg} KG` : '' },
+      waist: { name: 'Cintura', unit: 'cm', get: x => x.waist },
+      biceps: { name: 'Bíceps', unit: 'cm', get: x => x.biceps },
+      neck: { name: 'Cuello', unit: 'cm', get: x => x.neck },
+      bodyfat: { name: '% Grasa', unit: '%', get: x => navyBF(x.waist, x.neck, h) },
+      steps: { name: 'Pasos', unit: 'pasos', get: x => estSteps(x), ref: goalSteps, refLabel: `META ${fmtStepsShort(goalSteps)} PASOS` },
+      walkKm: { name: 'Caminata', unit: 'km', get: x => estWalkKm(x), ref: goalKm, refLabel: `META ${goalKm} KM` }
+    })[m];
+  }
+  function updatePreview() {
+    const w = parseFloat($('#meas-weight').value) || bodyweight();
+    const bf = navyBF(parseFloat($('#meas-waist').value), parseFloat($('#meas-neck').value), state.profile.heightCm);
+    $('#prev-bf').textContent = bf != null ? fmt(bf) + '%' : '—';
+    $('#prev-lbm').textContent = bf != null && w ? fmt(w * (1 - bf / 100)) + 'kg' : '—';
+    $('#prev-fm').textContent = bf != null && w ? fmt(w * bf / 100) + 'kg' : '—';
+
+    const rawSteps = parseFloat($('#meas-steps').value);
+    const rawKm = parseFloat($('#meas-walkkm').value);
+    const tmp = {
+      steps: Number.isFinite(rawSteps) && rawSteps >= 0 ? rawSteps : null,
+      walkKm: Number.isFinite(rawKm) && rawKm >= 0 ? rawKm : null
+    };
+    const pSteps = estSteps(tmp), pKm = estWalkKm(tmp), pKcal = estWalkKcal(pKm, w);
+    if ($('#prev-steps')) $('#prev-steps').textContent = pSteps != null ? fmtStepsFull(pSteps) : '—';
+    if ($('#prev-km')) $('#prev-km').textContent = pKm != null ? `${fmt(pKm, 1)} km` : '—';
+    if ($('#prev-kcal')) $('#prev-kcal').textContent = pKcal != null ? `~${pKcal} kcal` : '—';
+    $('#bf-hint').textContent = state.profile.heightCm
+      ? `% grasa U.S. Navy (${state.profile.heightCm} cm). Misma fecha en AM/PM se combina sola.`
+      : 'Configura tu altura y meta de pasos en 04 / Sistema. Misma fecha se combina sola.';
+  }
+  function calcSlopeAndRate(pts) {
+    if (!pts || pts.length < 2) return null;
+    const n = pts.length;
+    const t0 = pts[0].date;
+    let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+    for (let i = 0; i < n; i++) {
+      const x = daysBetween(t0, pts[i].date);
+      const y = pts[i].val;
+      sumX += x;
+      sumY += y;
+      sumXY += x * y;
+      sumXX += x * x;
+    }
+    const denom = (n * sumXX - sumX * sumX);
+    if (denom === 0) return { slopePerDay: 0, ratePerWeek: 0 };
+    const slopePerDay = (n * sumXY - sumX * sumY) / denom;
+    const ratePerWeek = slopePerDay * 7;
+    return { slopePerDay, ratePerWeek };
+  }
+
+  function getDefaultRate(k) {
+    if (k === 'weight') return -0.5 / 7;
+    if (k === 'waist') return -0.4 / 7;
+    if (k === 'biceps') return 0;
+    if (k === 'neck') return -0.1 / 7;
+    return -0.2 / 7;
+  }
+
+  function renderMeasComparison(info) {
+    const card = $('#meas-comparison-card');
+    if (!card) return;
+    if (!info || (!info.lastReal && !info.budgets.length)) {
+      card.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="label text-bone block">Comparativa: Realidad vs Esperado vs Ritmo Actual</span>
+            <span class="label !normal-case !tracking-normal text-ash text-xs mt-1 block">Anota tus medidas y define fechas presupuestadas para contrastar tu realidad con tu ritmo proyectado y tu plan.</span>
+          </div>
+          <button class="btn btn-sm" id="btn-open-budget-from-comp">+ Fijar Presupuesto</button>
+        </div>`;
+      $('#btn-open-budget-from-comp')?.addEventListener('click', toggleBudgetDrawer);
+      return;
+    }
+
+    const { c, metricKey, lastReal, ratePerWeek, slopePerDay, isRateEstimated, realPts, budgets } = info;
+    const isLowerGood = (metricKey === 'weight' || metricKey === 'waist' || metricKey === 'bodyfat');
+
+    let rhythmBadge = '';
+    let rhythmTxt = '—';
+    if (ratePerWeek != null) {
+      const sign = ratePerWeek > 0 ? '+' : '';
+      rhythmTxt = `${sign}${fmt(ratePerWeek, 2)} ${c.unit}`;
+      const good = isLowerGood ? (ratePerWeek < -0.15) : (ratePerWeek >= -0.05);
+      const neutral = isLowerGood ? (ratePerWeek <= 0 && ratePerWeek >= -0.15) : (ratePerWeek >= -0.1);
+      rhythmBadge = `<span class="tag ${good ? 'tag-red' : ''}">${isRateEstimated ? 'Ritmo estimado' : (good ? 'Ritmo óptimo' : (neutral ? 'Ritmo moderado' : 'Revisar ritmo'))}</span>`;
+    }
+
+    let proj30Val = '—';
+    if (lastReal && slopePerDay != null) {
+      proj30Val = `${fmt(lastReal.val + slopePerDay * 30, 1)} ${c.unit}`;
+    }
+
+    let compTitle = 'Presupuesto';
+    let compDetail = 'Sin metas presupuestadas';
+    let compBadge = '';
+    const upcomingBudgets = budgets.filter(b => !lastReal || b.date >= lastReal.date);
+    const targetBudget = upcomingBudgets.length ? upcomingBudgets[0] : (budgets.length ? budgets[budgets.length - 1] : null);
+
+    if (targetBudget && lastReal) {
+      const daysAhead = daysBetween(lastReal.date, targetBudget.date);
+      const projAtTarget = lastReal.val + slopePerDay * daysAhead;
+      const delta = projAtTarget - targetBudget.val;
+      const targetLabel = short(targetBudget.date);
+      compTitle = `Meta ${targetLabel}: ${fmt(targetBudget.val)} ${c.unit}`;
+      
+      if (Math.abs(delta) < 0.15) {
+        compDetail = `Proyectas ${fmt(projAtTarget, 1)} ${c.unit} (Exacto a tu plan)`;
+        compBadge = `<span class="tag tag-red">🟢 Al ritmo del plan</span>`;
+      } else {
+        const ahead = isLowerGood ? (delta < 0) : (delta > 0);
+        const diffStr = Math.abs(delta).toFixed(1);
+        if (ahead) {
+          compDetail = `Proyectas ${fmt(projAtTarget, 1)} ${c.unit} (${diffStr} ${c.unit} mejor que la meta)`;
+          compBadge = `<span class="tag tag-red">⚡ Adelantado al plan</span>`;
+        } else {
+          compDetail = `Proyectas ${fmt(projAtTarget, 1)} ${c.unit} (${diffStr} ${c.unit} de rezago vs plan)`;
+          compBadge = `<span class="tag" style="border-color:rgba(255,90,78,.5);color:var(--coral)">▲ Ritmo menor</span>`;
+        }
+      }
+    } else if (!targetBudget) {
+      compTitle = 'Presupuesto';
+      compDetail = `<a href="javascript:void(0)" class="text-ice underline" id="link-create-budget">+ Anota tu aproximado para una fecha</a>`;
+    }
+
+    card.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3 mb-4">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-signal"></span>
+          <span class="label text-bone">Comparativa de ${esc(c.name)}: Realidad vs Esperado vs Ritmo Actual</span>
+        </div>
+        <div class="flex items-center gap-2">
+          ${compBadge || rhythmBadge}
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="p-3 border border-white/10 rounded-xl bg-white/[.01]">
+          <div class="label">1. Ritmo Actual / Sem</div>
+          <div class="font-display font-extrabold text-2xl md:text-3xl mt-1 tracking-tight text-bone">${rhythmTxt}</div>
+          <div class="label !normal-case !tracking-normal text-xs text-ash mt-1">${realPts.length >= 2 ? `Tendencia de ${realPts.length} registros` : 'Ritmo saludable base (anota 2ª fecha)'}</div>
+        </div>
+        <div class="p-3 border border-white/10 rounded-xl bg-white/[.01]">
+          <div class="label">2. Realidad Esperada (30d)</div>
+          <div class="font-display font-extrabold text-2xl md:text-3xl mt-1 tracking-tight text-violet">${proj30Val}</div>
+          <div class="label !normal-case !tracking-normal text-xs text-ash mt-1">Cómo irás si sigues a este ritmo</div>
+        </div>
+        <div class="p-3 border border-white/10 rounded-xl bg-white/[.01]">
+          <div class="label">3. Esperado (Presupuesto)</div>
+          <div class="font-display font-bold text-lg md:text-xl mt-1 tracking-tight text-ice truncate">${compTitle}</div>
+          <div class="label !normal-case !tracking-normal text-xs text-ash mt-1">${compDetail}</div>
+        </div>
+      </div>
+    `;
+
+    $('#link-create-budget')?.addEventListener('click', toggleBudgetDrawer);
+  }
+
+  function renderBudgetDrawer() {
+    const list = [...(state.budgets || [])].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    if ($('#budget-count-pill')) $('#budget-count-pill').textContent = `(${list.length})`;
+    
+    const tbody = $('#budget-table-body');
+    if (!tbody) return;
+
+    tbody.innerHTML = list.length ? list.map(b => {
+      const fmtV = (v, u) => v != null ? `${fmt(v)} ${u}` : '<span class="text-ash">—</span>';
+      return `
+        <tr>
+          <td class="font-bold text-bone">${esc(b.date)} <span class="text-ash font-normal text-xs font-mono ml-1">(${short(b.date)})</span></td>
+          <td class="text-ice">${fmtV(b.weight, 'kg')}</td>
+          <td class="text-ice">${fmtV(b.waist, 'cm')}</td>
+          <td class="text-ice">${fmtV(b.biceps, 'cm')}</td>
+          <td class="text-ash max-w-[12rem] overflow-hidden text-ellipsis">${esc(b.note || '')}</td>
+          <td class="text-right">
+            <button class="pill !py-1 !px-2.5" data-b-edit="${b.id}">Editar</button>
+            <button class="pill !py-1 !px-2.5 text-coral" data-b-del="${b.id}">✕</button>
+          </td>
+        </tr>
+      `;
+    }).join('') : `<tr><td colspan="6" class="!py-6 text-center text-ash label">Sin fechas presupuestadas · Añade una arriba o pulsa ⚡ Sugerir</td></tr>`;
+  }
+
+  function toggleBudgetDrawer() {
+    const drawer = $('#budget-drawer');
+    if (!drawer) return;
+    const isHidden = drawer.style.display === 'none';
+    drawer.style.display = isHidden ? 'block' : 'none';
+    if (isHidden) {
+      if (!$('#budget-date').value) {
+        $('#budget-date').value = addDays(todayISO(), 14);
+      }
+      renderBudgetDrawer();
+      lenis ? lenis.scrollTo('#budget-drawer', { offset: -30 }) : drawer.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
+  function resetBudgetForm() {
+    $('#budget-edit-id').value = '';
+    $('#budget-date').value = addDays(todayISO(), 14);
+    $('#budget-weight').value = '';
+    $('#budget-waist').value = '';
+    $('#budget-biceps').value = '';
+    $('#budget-note').value = '';
+    $('#budget-submit').textContent = 'Guardar Hito →';
+    $('#budget-cancel').style.display = 'none';
+  }
+
+  function renderWalkComparison(c, metricKey, realPts) {
+    const card = $('#meas-comparison-card');
+    if (!card) return;
+    const goalSteps = state.profile.targetSteps || 10000;
+    const goalVal = metricKey === 'steps' ? goalSteps : Number(((goalSteps * stepMeters()) / 1000).toFixed(1));
+    if (!realPts.length) {
+      card.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="label text-bone block">Resumen de Caminata (NEAT)</span>
+            <span class="label !normal-case !tracking-normal text-ash text-xs mt-1 block">Anota tus pasos o km diarios en el formulario (o desde tu iPhone) para seguir tu promedio móvil y gasto NEAT.</span>
+          </div>
+          <span class="tag">Meta: ${metricKey === 'steps' ? fmtStepsFull(goalSteps) + ' pasos' : goalVal + ' km'}</span>
+        </div>`;
+      return;
+    }
+
+    const last7 = realPts.slice(-7);
+    const avg7 = sum(last7.map(p => p.val)) / last7.length;
+    const total7 = sum(last7.map(p => p.val));
+    const total7Km = metricKey === 'walkKm' ? total7 : (total7 * stepMeters()) / 1000;
+    const total7Kcal = estWalkKcal(total7Km, bodyweight());
+    const hits = realPts.filter(p => p.val >= goalVal).length;
+    const hitPct = Math.round((hits / realPts.length) * 100);
+    const onTrack = avg7 >= goalVal * 0.95;
+
+    const fmtVal = v => metricKey === 'steps' ? fmtStepsFull(v) : `${fmt(v, 1)} km`;
+    card.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3 mb-4">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-signal"></span>
+          <span class="label text-bone">Caminata &amp; Gasto NEAT (${esc(c.name)})</span>
+        </div>
+        <span class="tag ${onTrack ? 'tag-red' : ''}">${onTrack ? '🟢 Meta NEAT al día' : '▲ Sube pasos diarios'}</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="p-3 border border-white/10 rounded-xl bg-white/[.01]">
+          <div class="label">1. Promedio Diario (${last7.length}d)</div>
+          <div class="font-display font-extrabold text-2xl md:text-3xl mt-1 tracking-tight text-signal">${fmtVal(avg7)}</div>
+          <div class="label !normal-case !tracking-normal text-xs text-ash mt-1">Meta diaria: ${fmtVal(goalVal)}</div>
+        </div>
+        <div class="p-3 border border-white/10 rounded-xl bg-white/[.01]">
+          <div class="label">2. Acumulado (${last7.length} reg.)</div>
+          <div class="font-display font-extrabold text-2xl md:text-3xl mt-1 tracking-tight text-violet">${fmtVal(total7)}</div>
+          <div class="label !normal-case !tracking-normal text-xs text-ash mt-1">≈ ${fmt(total7Km, 1)} km · ~${fmtStepsFull(total7Kcal)} kcal NEAT</div>
+        </div>
+        <div class="p-3 border border-white/10 rounded-xl bg-white/[.01]">
+          <div class="label">3. Cumplimiento</div>
+          <div class="font-display font-extrabold text-2xl md:text-3xl mt-1 tracking-tight text-ice">${hitPct}%</div>
+          <div class="label !normal-case !tracking-normal text-xs text-ash mt-1">${hits} de ${realPts.length} días sobre tu meta</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMeasChart() {
+    const mList = sortedMeas(), c = metricCfg(ui.measMetric), metricKey = ui.measMetric;
+    const isWalk = (metricKey === 'steps' || metricKey === 'walkKm');
+
+    // 1. Puntos reales
+    const realPts = [];
+    mList.forEach(m => {
+      const val = c.get(m);
+      if (val != null && !Number.isNaN(val)) realPts.push({ date: m.date, val: Number(val) });
+    });
+
+    if (isWalk) {
+      if (!realPts.length) {
+        lineChart($('#meas-chart'), {
+          labels: [], height: 330, series: [],
+          empty: `Sin registros de ${c.name.toLowerCase()} · anota tus pasos de hoy`
+        });
+        renderWalkComparison(c, metricKey, realPts);
+        return;
+      }
+      const labels = realPts.map(p => short(p.date));
+      const vals = realPts.map(p => p.val);
+      // Media móvil de hasta 7 registros
+      const ma7 = vals.map((_, idx) => {
+        const slice = vals.slice(Math.max(0, idx - 6), idx + 1);
+        const avg = sum(slice) / slice.length;
+        return metricKey === 'steps' ? Math.round(avg) : Number(avg.toFixed(2));
+      });
+      const series = [];
+      if (ui.showReal !== false) {
+        series.push({ name: `Realidad (${c.name})`, unit: c.unit, color: SIGNAL, data: vals, area: true });
+      }
+      if (ui.showTrend !== false && vals.length >= 2) {
+        series.push({ name: 'Promedio móvil (7d)', unit: c.unit, color: VIOLET, data: ma7, area: false, dash: true, dashArray: '4 4' });
+      }
+      lineChart($('#meas-chart'), {
+        labels, height: 330, series,
+        ref: c.ref || null, refLabel: c.refLabel,
+        empty: `Sin registros de ${c.name.toLowerCase()}`
+      });
+      renderWalkComparison(c, metricKey, realPts);
+      return;
+    }
+
+    // 2. Presupuestos para esta métrica
+    const budgets = (state.budgets || [])
+      .filter(b => b[metricKey] != null && !Number.isNaN(Number(b[metricKey])))
+      .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+      .map(b => ({ date: b.date, val: Number(b[metricKey]), note: b.note, id: b.id }));
+
+    if (!realPts.length && !budgets.length) {
+      lineChart($('#meas-chart'), {
+        labels: [], height: 320, series: [],
+        empty: `Sin registros ni presupuesto de ${c.name.toLowerCase()} · anota el primero`
+      });
+      renderMeasComparison(null);
+      return;
+    }
+
+    const lastReal = realPts.length ? realPts[realPts.length - 1] : null;
+
+    // Ritmo empírico
+    let rateInfo = calcSlopeAndRate(realPts);
+    let isRateEstimated = false;
+    let slopePerDay = 0, ratePerWeek = 0;
+
+    if (rateInfo) {
+      slopePerDay = rateInfo.slopePerDay;
+      ratePerWeek = rateInfo.ratePerWeek;
+    } else if (lastReal) {
+      isRateEstimated = true;
+      slopePerDay = getDefaultRate(metricKey);
+      ratePerWeek = slopePerDay * 7;
+    }
+
+    // Fechas futuras para proyección y presupuesto
+    const futureDatesSet = new Set();
+    budgets.forEach(b => futureDatesSet.add(b.date));
+
+    if (lastReal) {
+      const baseDate = lastReal.date;
+      [7, 14, 21, 28].forEach(d => futureDatesSet.add(addDays(baseDate, d)));
+      if (budgets.length) {
+        const maxBDate = budgets[budgets.length - 1].date;
+        const daysToMaxB = daysBetween(baseDate, maxBDate);
+        if (daysToMaxB > 28) {
+          for (let d = 35; d <= daysToMaxB; d += 7) futureDatesSet.add(addDays(baseDate, d));
+        }
+      }
+    }
+
+    // Timeline unificado ordenado
+    const allDatesSet = new Set([...realPts.map(p => p.date), ...futureDatesSet]);
+    const allDates = Array.from(allDatesSet).sort();
+
+    const realMap = new Map();
+    realPts.forEach(p => realMap.set(p.date, p.val));
+
+    const budgetMap = new Map();
+    budgets.forEach(b => budgetMap.set(b.date, b.val));
+
+    // Datos Realidad
+    const realSeriesData = allDates.map(d => realMap.has(d) ? realMap.get(d) : null);
+
+    // Datos Proyección / Ritmo Actual (nace en lastReal y se extiende hacia el futuro)
+    const trendSeriesData = allDates.map(d => {
+      if (!lastReal || d < lastReal.date) return null;
+      if (d === lastReal.date) return lastReal.val;
+      const days = daysBetween(lastReal.date, d);
+      return Number((lastReal.val + slopePerDay * days).toFixed(2));
+    });
+
+    // Datos Presupuesto / Plan (interpola entre hitos presupuestados)
+    const budgetSeriesData = [];
+    if (budgets.length > 0) {
+      const budgetAnchors = [];
+      if (lastReal && budgets[0].date > lastReal.date) {
+        budgetAnchors.push({ date: lastReal.date, val: lastReal.val });
+      }
+      budgets.forEach(b => budgetAnchors.push({ date: b.date, val: b.val }));
+
+      allDates.forEach(d => {
+        if (budgetMap.has(d)) {
+          budgetSeriesData.push(budgetMap.get(d));
+          return;
+        }
+        const minDate = budgetAnchors[0].date, maxDate = budgetAnchors[budgetAnchors.length - 1].date;
+        if (d < minDate || d > maxDate) {
+          budgetSeriesData.push(null);
+          return;
+        }
+        for (let i = 0; i < budgetAnchors.length - 1; i++) {
+          const d1 = budgetAnchors[i].date, d2 = budgetAnchors[i + 1].date;
+          if (d >= d1 && d <= d2) {
+            const totalDays = daysBetween(d1, d2);
+            const currDays = daysBetween(d1, d);
+            const ratio = totalDays > 0 ? currDays / totalDays : 0;
+            const interp = budgetAnchors[i].val + ratio * (budgetAnchors[i + 1].val - budgetAnchors[i].val);
+            budgetSeriesData.push(Number(interp.toFixed(2)));
+            return;
+          }
+        }
+        budgetSeriesData.push(null);
+      });
+    } else {
+      allDates.forEach(() => budgetSeriesData.push(null));
+    }
+
+    const series = [];
+    // 1. Realidad (Línea continua verde lima)
+    if (ui.showReal !== false && realSeriesData.some(v => v != null)) {
+      series.push({
+        name: `Realidad (${c.name})`,
+        unit: c.unit,
+        color: SIGNAL,
+        data: realSeriesData,
+        area: true
+      });
+    }
+
+    // 2. Ritmo Actual (Proyección matemática discontinua violeta)
+    if (ui.showTrend !== false && trendSeriesData.some(v => v != null)) {
+      const rateSign = ratePerWeek > 0 ? '+' : '';
+      const rateTxt = ratePerWeek !== 0 ? `${rateSign}${fmt(ratePerWeek, 2)} ${c.unit}/sem` : `estable`;
+      series.push({
+        name: `Ritmo actual (${rateTxt}${isRateEstimated ? ' est.' : ''})`,
+        unit: c.unit,
+        color: VIOLET,
+        data: trendSeriesData,
+        area: false,
+        dash: true,
+        dashArray: '4 4'
+      });
+    }
+
+    // 3. Presupuesto (Metas editables celeste hielo)
+    if (ui.showBudget !== false && budgetSeriesData.some(v => v != null)) {
+      series.push({
+        name: `Presupuesto (Plan)`,
+        unit: c.unit,
+        color: ICE,
+        data: budgetSeriesData,
+        area: false,
+        dash: true,
+        dashArray: '8 5'
+      });
+    }
+
+    lineChart($('#meas-chart'), {
+      labels: allDates.map(d => short(d)),
+      height: 330,
+      series,
+      ref: (c.ref && ui.measMetric === 'weight') ? c.ref : null,
+      refLabel: c.refLabel,
+      empty: `Sin datos para ${c.name.toLowerCase()}`
+    });
+
+    renderMeasComparison({
+      c, metricKey, lastReal, ratePerWeek, slopePerDay, isRateEstimated,
+      realPts, budgets, allDates, trendSeriesData, budgetSeriesData
+    });
+  }
+  function renderMeasurements() {
+    if (!$('#meas-date').value) $('#meas-date').value = todayISO();
+    updatePreview(); renderMeasChart();
+    const list = sortedMeas().reverse();
+    $('#meas-count').textContent = `${pad(list.length)} registros`;
+    $('#meas-body').innerHTML = list.length ? list.map(m => {
+      const bf = navyBF(m.waist, m.neck, state.profile.heightCm);
+      const c = (v, u) => v != null ? `${fmt(v)} ${u}` : '<span class="text-ash">—</span>';
+      const st = estSteps(m), km = estWalkKm(m);
+      const walkCell = st != null
+        ? `<span class="text-ice">${fmtStepsFull(st)}</span> <span class="text-ash text-xs">(${fmt(km, 1)} km)</span>`
+        : '<span class="text-ash">—</span>';
+      return `<tr><td>${esc(m.date)}</td><td class="text-signal">${c(m.weight, 'kg')}</td><td>${c(m.waist, 'cm')}</td><td>${c(m.neck, 'cm')}</td><td>${c(m.biceps, 'cm')}</td><td>${walkCell}</td><td>${bf != null ? fmt(bf) + '%' : '<span class="text-ash">—</span>'}</td>
+        <td class="text-ash max-w-[10rem] overflow-hidden text-ellipsis">${esc(m.note || '')}</td>
+        <td class="text-right"><button class="pill" data-edit="${m.id}">Editar</button> <button class="pill" data-del="${m.id}">✕</button></td></tr>`;
+    }).join('') : `<tr><td colspan="9" class="!py-10 text-center text-ash label">Sin medidas · empieza hoy</td></tr>`;
+  }
+  function resetMeasForm() {
+    $('#meas-edit-id').value = ''; $('#meas-date').value = todayISO();
+    ['weight', 'waist', 'neck', 'biceps', 'steps', 'walkkm', 'note'].forEach(k => $('#meas-' + k).value = '');
+    $('#meas-title').textContent = 'Nuevo registro'; $('#meas-submit').textContent = 'Guardar →'; $('#meas-cancel').style.display = 'none';
+    updatePreview();
+  }
+
+  /* ---------- Entrenar ---------- */
+  function statusHTML(x, weight, reps, prev) {
+    if (!reps.length) return '';
+    if (reps.length >= x.sets && reps.every(r => r >= x.repMax)) return `<span class="tag tag-red">▲ Tope · ${x.muscle === 'Cardio' ? 'sube nivel' : 'sube el peso'}</span>`;
+    if (prev && prev.log.reps?.length) {
+      const pw = prev.log.weight ?? weight;
+      if (weight > pw || (weight === pw && sum(reps) > sum(prev.log.reps))) return `<span class="tag tag-red">▲ Mejor que la anterior</span>`;
+    }
+    return '';
+  }
+  const restTxt = s => `${Math.floor(s / 60)}:${pad(s % 60)}`;
+
+  function renderTabs() {
+    const wk = curWeek();
+    $('#day-tabs').innerHTML = state.routine.map((d, i) => {
+      const done = d.exercises.filter(x => wk.logs[x.id]?.reps?.length).length;
+      return `<button class="day-tab ${d.id === ui.dayId ? 'active' : ''}" data-day="${d.id}">
+        <div class="flex justify-between label"><span>${pad(i + 1)} / ${esc(d.dayLabel)}</span><span>${pad(done)}/${pad(d.exercises.length)}</span></div>
+        <div class="font-display font-extrabold uppercase text-2xl md:text-3xl mt-3 tracking-tight">${esc(d.name)}</div>
+      </button>`;
+    }).join('');
+  }
+  function renderWorkout() {
+    sortWeeks();
+    if (!state.weeks.some(w => w.id === ui.weekId)) ui.weekId = state.weeks[state.weeks.length - 1].id;
+    $('#week-select').innerHTML = state.weeks.map(w => `<option value="${w.id}" ${w.id === ui.weekId ? 'selected' : ''}>${esc(w.label)} · ${esc(w.date)}</option>`).join('');
+    if (!state.routine.some(d => d.id === ui.dayId)) ui.dayId = state.routine[0]?.id;
+    renderTabs();
+    const wk = curWeek(), day = state.routine.find(d => d.id === ui.dayId);
+    if (!day) { $('#workout-list').innerHTML = ''; return; }
+    $('#workout-list').innerHTML = day.exercises.map((x, i) => {
+      const log = wk.logs[x.id] || {}, prev = findPrev(x.id, wk.id), reps = log.reps || [];
+      const weight = log.weight != null ? log.weight : (prev?.log.weight ?? '');
+      const n = Math.max(x.sets, reps.length);
+      const boxes = Array.from({ length: n }, (_, k) => `<input class="setbox ${reps[k] >= x.repMax ? 'hit' : ''}" type="number" min="0" max="100" placeholder="${k + 1}" value="${reps[k] ?? ''}" />`).join('');
+      const isCardio = x.muscle === 'Cardio';
+      const weightLabel = isCardio ? 'Nivel EL 540' : (x.bodyweight ? 'Lastre (kg)' : 'Peso (kg)');
+      const repsLabel = isCardio ? 'Minutos o Rondas' : 'Reps por serie';
+      const prevTxt = prev ? `ANTERIOR ${esc(prev.week.label)} → ${prev.log.weight != null ? (isCardio ? 'Nivel ' + prev.log.weight : prev.log.weight + ' kg') : '—'} × ${prev.log.reps?.join(' · ') || '—'}` : 'SIN SESIÓN PREVIA';
+      return `<article class="grid md:grid-cols-12 gap-6 py-8 border-b border-white/10 group" data-ex="${x.id}">
+        <div class="md:col-span-4">
+          <span class="label text-signal">${pad(i + 1)}</span>
+          <h3 class="font-display font-bold uppercase text-2xl md:text-[1.7rem] leading-[.95] tracking-tight mt-2 group-hover:text-signal transition-colors">${esc(x.name)}</h3>
+          <div class="flex flex-wrap gap-2 mt-4"><span class="tag">${esc(x.muscle)}</span><span class="tag">${x.sets}×${x.repMin}-${x.repMax}</span><span class="status">${statusHTML(x, +weight, reps, prev)}</span></div>
+          <p class="label mt-4 !tracking-[.08em]">${prevTxt}</p>
+        </div>
+        <div class="md:col-span-2"><label class="label">${weightLabel}</label><input class="field font-display !text-3xl !font-bold" type="number" step="${isCardio ? '1' : '0.25'}" min="0" max="500" data-w placeholder="0" value="${weight}" /></div>
+        <div class="md:col-span-5"><label class="label">${repsLabel}</label><div class="flex flex-wrap gap-2 mt-3 sets">${boxes}<button class="pill !h-[3.3rem] !rounded-[14px]" data-addset>+</button></div></div>
+        <div class="md:col-span-1 flex md:justify-end items-start"><button class="btn btn-sm" data-rest="${x.restSec}" data-name="${esc(x.name)}">⏱ ${restTxt(x.restSec)}</button></div>
+      </article>`;
+    }).join('');
+  }
+  function commitCard(card) {
+    const wk = curWeek(), f = findEx(card.dataset.ex); if (!f) return;
+    const wr = $('[data-w]', card).value.trim();
+    const weight = wr === '' ? null : parseFloat(wr.replace(',', '.'));
+    const reps = $$('.setbox', card).map(i => parseInt(i.value, 10)).filter(n => Number.isFinite(n) && n > 0);
+    $$('.setbox', card).forEach(i => i.classList.toggle('hit', +i.value >= f.x.repMax && i.value !== ''));
+    if (weight == null && !reps.length) delete wk.logs[f.x.id];
+    else wk.logs[f.x.id] = { ...(weight != null ? { weight } : {}), ...(reps.length ? { reps } : {}) };
+    $('.status', card).innerHTML = statusHTML(f.x, weight, reps, findPrev(f.x.id, wk.id));
+    save(); renderTabs(); renderHero(); renderProgress();
+  }
+
+  /* ---------- Progreso ---------- */
+  function uniqueNames() {
+    const m = new Map(); state.routine.forEach(d => d.exercises.forEach(x => { const k = x.name.trim().toLowerCase(); if (!m.has(k)) m.set(k, x.name.trim()); }));
+    return m;
+  }
+  function exPoints(key) {
+    const slots = []; state.routine.forEach(d => d.exercises.forEach(x => { if (x.name.trim().toLowerCase() === key) slots.push({ d, x }); }));
+    const pts = [];
+    state.weeks.forEach(w => slots.forEach(({ d, x }) => {
+      const l = w.logs[x.id]; if (!l) return;
+      const weight = l.weight != null ? +l.weight : null, reps = l.reps || [];
+      if (weight == null && !reps.length) return;
+      const ew = effW(x, weight), total = reps.length ? sum(reps) : null;
+      pts.push({ label: slots.length > 1 ? `${w.label} ${d.dayLabel.slice(0, 3)}` : w.label, week: w.label, day: `${d.dayLabel} · ${d.name}`, weight, reps, total,
+        e1rm: epley(ew, reps), ton: (ew != null && total != null) ? ew * total : null, bw: x.bodyweight });
+    }));
+    return pts;
+  }
+  function renderProgress() {
+    const names = uniqueNames();
+    if (!ui.exName || !names.has(ui.exName)) ui.exName = names.keys().next().value;
+    $('#ex-select').innerHTML = [...names].map(([k, n]) => `<option value="${esc(k)}" ${k === ui.exName ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    const pts = exPoints(ui.exName);
+    const last = pts[pts.length - 1];
+    const mx = a => a.length ? Math.max(...a) : null;
+    const bestW = mx(pts.filter(p => p.weight != null).map(p => p.weight));
+    const bestR = mx(pts.filter(p => p.total != null).map(p => p.total));
+    const best1 = mx(pts.filter(p => p.e1rm != null).map(p => p.e1rm));
+    const kp = [['Último peso', last?.weight != null ? fmt(last.weight, 2) : '—', 'kg'], ['Mejor peso', fmt(bestW, 2), 'kg'], ['Máx reps totales', bestR ?? '—', ''], ['Mejor 1RM est.', fmt(best1), 'kg']];
+    $('#ex-kpis').innerHTML = kp.map(([l, v, u]) => `<div class="cell p-5"><div class="label">${l}</div><div class="font-display font-extrabold text-4xl md:text-5xl tracking-tighter mt-3">${v}<span class="text-base text-ash font-mono font-normal ml-1">${u}</span></div></div>`).join('');
+
+    let series;
+    const isBW = pts.some(p => p.bw);
+    if (ui.exMetric === 'weight_reps') series = [
+      { name: isBW ? 'Lastre' : 'Peso', unit: 'kg', color: SIGNAL, data: pts.map(p => p.weight) },
+      { name: 'Reps totales', unit: 'reps', color: ICE, axis: 'r', area: false, dash: true, data: pts.map(p => p.total) }];
+    else if (ui.exMetric === 'e1rm') series = [{ name: '1RM est.', unit: 'kg', color: SIGNAL, data: pts.map(p => p.e1rm) }];
+    else series = [{ name: 'Tonelaje', unit: 'kg', color: SIGNAL, data: pts.map(p => p.ton) }];
+    lineChart($('#ex-chart'), { labels: pts.map(p => p.label), height: 340, series, empty: 'Registra este ejercicio en 02 / Entrenar para ver su curva' });
+
+    $('#ex-tbody').innerHTML = pts.length ? [...pts].reverse().map(p => `<tr><td>${esc(p.week)}</td><td class="text-ash">${esc(p.day)}</td><td class="text-signal">${p.weight != null ? fmt(p.weight, 2) + ' kg' : '—'}</td><td>${p.reps.join(' · ') || '—'}</td><td>${p.total ?? '—'}</td><td>${p.e1rm != null ? fmt(p.e1rm) + ' kg' : '—'}</td><td>${p.ton != null ? fmt(p.ton, 0) + ' kg' : '—'}</td></tr>`).join('')
+      : `<tr><td colspan="7" class="!py-10 text-center text-ash label">Sin registros para este ejercicio</td></tr>`;
+
+    $('#pr-grid').innerHTML = [...names].map(([k, n]) => {
+      const pp = exPoints(k); const w = pp.filter(p => p.weight != null);
+      const bw = w.length ? Math.max(...w.map(p => p.weight)) : null;
+      const e1 = pp.filter(p => p.e1rm != null).map(p => p.e1rm);
+      const isB = pp.some(p => p.bw);
+      const txt = bw == null ? '—' : (isB && bw === 0 ? 'PC' : fmt(bw, 2));
+      return `<button class="cell p-4 text-left" data-pr="${esc(k)}"><div class="label truncate">${esc(n)}</div>
+        <div class="font-display font-extrabold text-3xl tracking-tight mt-2 ${bw != null ? 'text-signal' : 'text-white/20'}">${txt}<span class="text-xs font-mono font-normal text-ash ml-1">${bw != null && txt !== 'PC' ? 'kg' : ''}</span></div>
+        <div class="label mt-1 !tracking-[.08em]">${e1.length ? '1RM ' + fmt(Math.max(...e1)) + ' kg' : 'SIN MARCA'}</div></button>`;
+    }).join('');
+  }
+
+  /* ---------- Sistema ---------- */
+  function renderSystem() {
+    $('#prof-phase').value = state.profile.phase || 'Definición';
+    $('#prof-height').value = state.profile.heightCm ?? '';
+    $('#prof-target').value = state.profile.targetWeightKg ?? '';
+    if ($('#prof-target-steps')) $('#prof-target-steps').value = state.profile.targetSteps ?? 10000;
+    if ($('#sync-token')) $('#sync-token').value = syncCfg.token || '';
+    if ($('#sync-gist-id')) $('#sync-gist-id').value = syncCfg.gistId || '';
+    if ($('#sync-host-url')) {
+      const defUrl = syncCfg.hostUrl || (location.protocol.startsWith('http') ? location.origin + location.pathname : '');
+      $('#sync-host-url').value = defUrl;
+    }
+    setSyncUI(ui.syncState || 'idle');
+    $('#routine-editor').innerHTML = state.routine.map((d, di) => `
+      <div class="cell p-5 md:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-3">
+          <div class="flex items-end gap-4"><span class="font-display font-extrabold text-signal text-2xl">${pad(di + 1)}</span>
+            <input class="field !w-28" data-di="${di}" data-f="dayLabel" value="${esc(d.dayLabel)}" />
+            <input class="field !w-36 font-display !font-bold uppercase" data-di="${di}" data-f="name" value="${esc(d.name)}" /></div>
+          <button class="btn btn-sm" data-addex="${di}">+ Ejercicio</button>
+        </div>
+        ${d.exercises.map((x, ei) => `
+        <div class="grid grid-cols-12 gap-3 items-end py-3 border-t border-white/10" data-di="${di}" data-ei="${ei}">
+          <div class="col-span-12 md:col-span-4"><input class="field" data-f="name" value="${esc(x.name)}" /></div>
+          <div class="col-span-3 md:col-span-1"><label class="label">Ser.</label><input class="field" type="number" min="1" max="12" data-f="sets" value="${x.sets}" /></div>
+          <div class="col-span-3 md:col-span-1"><label class="label">Min</label><input class="field" type="number" min="1" max="60" data-f="repMin" value="${x.repMin}" /></div>
+          <div class="col-span-3 md:col-span-1"><label class="label">Max</label><input class="field" type="number" min="1" max="60" data-f="repMax" value="${x.repMax}" /></div>
+          <div class="col-span-3 md:col-span-1"><label class="label">Desc.</label><input class="field" type="number" min="15" max="600" step="15" data-f="restSec" value="${x.restSec}" /></div>
+          <div class="col-span-5 md:col-span-2"><select class="field" data-f="muscle">${MUSCLES.map(m => `<option ${m === x.muscle ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+          <div class="col-span-5 md:col-span-1"><label class="label flex items-center gap-2"><input type="checkbox" data-f="bodyweight" ${x.bodyweight ? 'checked' : ''}/>PC</label></div>
+          <div class="col-span-2 md:col-span-1 text-right"><button class="pill" data-delex="${di}:${ei}">✕</button></div>
+        </div>`).join('')}
+      </div>`).join('');
+  }
+
+  /* ---------- Render global ---------- */
+  function renderAll() { renderHero(); renderMeasurements(); renderWorkout(); renderProgress(); renderSystem(); renderBudgetDrawer(); refreshLayout(); }
+  let rt; function refreshLayout() { clearTimeout(rt); rt = setTimeout(() => { window.ScrollTrigger && ScrollTrigger.refresh(); lenis && lenis.resize(); }, 120); }
+
+  /* ---------- Rest timer ---------- */
+  let tInt = null, tLeft = 0;
+  const tUI = () => $('#rest-clock').textContent = `${pad(Math.floor(tLeft / 60))}:${pad(tLeft % 60)}`;
+  function beep() {
+    try {
+      const c = new (window.AudioContext || window.webkitAudioContext)();
+      [880, 1175].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = f;
+        g.gain.setValueAtTime(.06, c.currentTime + i * .16); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + i * .16 + .22);
+        o.connect(g); g.connect(c.destination); o.start(c.currentTime + i * .16); o.stop(c.currentTime + i * .16 + .24); });
+    } catch (_) {}
+  }
+  function startRest(sec, name) {
+    clearInterval(tInt); tLeft = sec; $('#rest-label').textContent = 'Descanso · ' + (name || '').slice(0, 20);
+    $('#rest-timer').classList.add('on'); tUI();
+    tInt = setInterval(() => { tLeft--; if (tLeft <= 0) { clearInterval(tInt); tLeft = 0; tUI(); beep(); toast('Descanso terminado · siguiente serie'); setTimeout(() => $('#rest-timer').classList.remove('on'), 3000); } else tUI(); }, 1000);
+  }
+
+  /* ---------- Eventos ---------- */
+  function bind() {
+    // Medidas
+    ['weight', 'waist', 'neck', 'biceps', 'steps', 'walkkm'].forEach(k => $('#meas-' + k)?.addEventListener('input', updatePreview));
+    $('#meas-pills').addEventListener('click', e => { const b = e.target.closest('.pill'); if (!b) return; $$('#meas-pills .pill').forEach(p => p.classList.toggle('active', p === b)); ui.measMetric = b.dataset.metric; renderMeasChart(); });
+    $('#meas-cancel').addEventListener('click', resetMeasForm);
+    $('#meas-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const num = id => { const el = $(id); if (!el) return null; const v = el.value.trim(); return v === '' ? null : parseFloat(v.replace(',', '.')); };
+      const editId = $('#meas-edit-id').value;
+      const rawSteps = num('#meas-steps');
+      const m = {
+        id: editId || uid('m_'),
+        date: $('#meas-date').value,
+        weight: num('#meas-weight'),
+        waist: num('#meas-waist'),
+        neck: num('#meas-neck'),
+        biceps: num('#meas-biceps'),
+        steps: rawSteps != null ? Math.round(rawSteps) : null,
+        walkKm: num('#meas-walkkm'),
+        note: $('#meas-note').value.trim()
+      };
+      if ([m.weight, m.waist, m.neck, m.biceps, m.steps, m.walkKm].every(v => v == null)) return toast('Ingresa al menos una medida o caminata');
+      const mode = upsertDailyMeasurement(m, editId);
+      resetMeasForm(); renderHero(); renderMeasurements(); renderProgress(); refreshLayout();
+      toast(mode === 'merged' ? 'Día combinado y guardado ✓' : (mode === 'updated' ? 'Registro actualizado ✓' : 'Medidas guardadas ✓'));
+    });
+    $('#meas-body').addEventListener('click', e => {
+      const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]');
+      if (ed) {
+        const m = state.measurements.find(x => x.id === ed.dataset.edit); if (!m) return;
+        $('#meas-edit-id').value = m.id; $('#meas-date').value = m.date;
+        ['weight', 'waist', 'neck', 'biceps', 'steps'].forEach(k => $('#meas-' + k).value = m[k] ?? '');
+        if ($('#meas-walkkm')) $('#meas-walkkm').value = m.walkKm ?? '';
+        $('#meas-note').value = m.note || '';
+        $('#meas-title').textContent = 'Editando registro'; $('#meas-submit').textContent = 'Actualizar →'; $('#meas-cancel').style.display = '';
+        updatePreview(); lenis ? lenis.scrollTo('#medidas', { offset: -10 }) : $('#medidas').scrollIntoView({ behavior: 'smooth' });
+      }
+      if (dl && confirm('¿Eliminar este registro?')) { state.measurements = state.measurements.filter(x => x.id !== dl.dataset.del); save(); renderHero(); renderMeasurements(); renderProgress(); }
+    });
+
+    // Toggles de series en gráfico de evolución
+    $('#meas-series-toggles')?.addEventListener('click', e => {
+      const b = e.target.closest('[data-series-toggle]');
+      if (!b) return;
+      const t = b.dataset.seriesToggle;
+      if (t === 'real') {
+        ui.showReal = ui.showReal === false ? true : false;
+        b.classList.toggle('active', ui.showReal);
+      } else if (t === 'trend') {
+        ui.showTrend = ui.showTrend === false ? true : false;
+        b.classList.toggle('active', ui.showTrend);
+      } else if (t === 'budget') {
+        ui.showBudget = ui.showBudget === false ? true : false;
+        b.classList.toggle('active', ui.showBudget);
+      }
+      renderMeasChart();
+    });
+
+    // Presupuesto / Metas
+    $('#btn-toggle-budget-drawer')?.addEventListener('click', toggleBudgetDrawer);
+    $('#btn-close-budget-drawer')?.addEventListener('click', () => {
+      const d = $('#budget-drawer');
+      if (d) d.style.display = 'none';
+    });
+
+    $('#budget-form')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const num = id => { const v = $(id).value.trim(); return v === '' ? null : parseFloat(v.replace(',', '.')); };
+      const b = {
+        id: $('#budget-edit-id').value || uid('b_'),
+        date: $('#budget-date').value,
+        weight: num('#budget-weight'),
+        waist: num('#budget-waist'),
+        biceps: num('#budget-biceps'),
+        note: $('#budget-note').value.trim()
+      };
+      if ([b.weight, b.waist, b.biceps].every(v => v == null)) return toast('Anota al menos un valor presupuestado');
+      state.budgets = state.budgets || [];
+      const idx = state.budgets.findIndex(x => x.id === b.id);
+      if (idx >= 0) state.budgets[idx] = b;
+      else state.budgets.push(b);
+      save();
+      resetBudgetForm();
+      renderMeasChart();
+      renderBudgetDrawer();
+      toast('Hito de presupuesto guardado');
+    });
+
+    $('#budget-table-body')?.addEventListener('click', e => {
+      const ed = e.target.closest('[data-b-edit]'), dl = e.target.closest('[data-b-del]');
+      if (ed) {
+        const b = (state.budgets || []).find(x => x.id === ed.dataset.bEdit);
+        if (!b) return;
+        $('#budget-edit-id').value = b.id;
+        $('#budget-date').value = b.date;
+        $('#budget-weight').value = b.weight ?? '';
+        $('#budget-waist').value = b.waist ?? '';
+        $('#budget-biceps').value = b.biceps ?? '';
+        $('#budget-note').value = b.note ?? '';
+        $('#budget-submit').textContent = 'Actualizar Hito →';
+        $('#budget-cancel').style.display = '';
+        lenis ? lenis.scrollTo('#budget-form', { offset: -30 }) : $('#budget-form').scrollIntoView({ behavior: 'smooth' });
+      }
+      if (dl && confirm('¿Eliminar este hito de presupuesto?')) {
+        state.budgets = (state.budgets || []).filter(x => x.id !== dl.dataset.bDel);
+        save();
+        renderMeasChart();
+        renderBudgetDrawer();
+        toast('Hito eliminado');
+      }
+    });
+
+    $('#budget-cancel')?.addEventListener('click', resetBudgetForm);
+
+    $('#btn-auto-suggest-budget')?.addEventListener('click', () => {
+      const curW = bodyweight() ?? 83.3;
+      const curWaist = lastOf('waist')[0]?.waist ?? 84.0;
+      const curBiceps = lastOf('biceps')[0]?.biceps ?? 38.5;
+      const baseDate = lastOf('weight')[0]?.date || todayISO();
+
+      const suggestions = [
+        { id: uid('b_'), date: addDays(baseDate, 7), weight: Number((curW - 0.5).toFixed(1)), waist: Number((curWaist - 0.4).toFixed(1)), biceps: Number(curBiceps.toFixed(1)), note: 'Meta semana +1 (-0.5kg)' },
+        { id: uid('b_'), date: addDays(baseDate, 14), weight: Number((curW - 1.0).toFixed(1)), waist: Number((curWaist - 0.8).toFixed(1)), biceps: Number(curBiceps.toFixed(1)), note: 'Meta semana +2 (-1.0kg)' },
+        { id: uid('b_'), date: addDays(baseDate, 21), weight: Number((curW - 1.5).toFixed(1)), waist: Number((curWaist - 1.2).toFixed(1)), biceps: Number(curBiceps.toFixed(1)), note: 'Meta semana +3 (-1.5kg)' },
+        { id: uid('b_'), date: addDays(baseDate, 28), weight: Number((curW - 2.0).toFixed(1)), waist: Number((curWaist - 1.6).toFixed(1)), biceps: Number(curBiceps.toFixed(1)), note: 'Meta semana +4 (-2.0kg)' }
+      ];
+
+      state.budgets = state.budgets || [];
+      suggestions.forEach(s => {
+        const existing = state.budgets.find(b => b.date === s.date);
+        if (existing) {
+          existing.weight = s.weight;
+          existing.waist = s.waist;
+          existing.biceps = s.biceps;
+          existing.note = s.note;
+        } else {
+          state.budgets.push(s);
+        }
+      });
+      save();
+      renderMeasChart();
+      renderBudgetDrawer();
+      toast('⚡ 4 semanas de metas sugeridas añadidas');
+    });
+
+    // Entrenar
+    $('#week-select').addEventListener('change', e => { ui.weekId = e.target.value; renderWorkout(); });
+    $('#btn-new-week').addEventListener('click', () => {
+      sortWeeks(); const last = state.weeks[state.weeks.length - 1];
+      let date = last ? addDays(last.date, 7) : mondayOf(todayISO());
+      const w = newWeek(date); state.weeks.push(w); ui.weekId = w.id; save(); renderWorkout(); toast('Semana ' + w.label + ' creada');
+    });
+    $('#btn-del-week').addEventListener('click', () => {
+      if (state.weeks.length <= 1) return toast('Debe quedar al menos una semana');
+      const w = curWeek(); if (!confirm(`¿Borrar la semana ${w.label} y sus registros?`)) return;
+      state.weeks = state.weeks.filter(x => x.id !== w.id); ui.weekId = state.weeks[state.weeks.length - 1].id; save(); renderAll();
+    });
+    $('#day-tabs').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (!b) return; ui.dayId = b.dataset.day; renderWorkout(); });
+    const wl = $('#workout-list');
+    wl.addEventListener('change', e => { const c = e.target.closest('[data-ex]'); if (c && e.target.matches('input')) commitCard(c); });
+    wl.addEventListener('input', e => { if (e.target.classList.contains('setbox')) { const f = findEx(e.target.closest('[data-ex]').dataset.ex); e.target.classList.toggle('hit', f && +e.target.value >= f.x.repMax && e.target.value !== ''); } });
+    wl.addEventListener('click', e => {
+      const a = e.target.closest('[data-addset]'), r = e.target.closest('[data-rest]');
+      if (a) { const inp = document.createElement('input'); inp.className = 'setbox'; inp.type = 'number'; inp.min = 0; inp.max = 100; inp.placeholder = $$('.setbox', a.parentElement).length + 1; a.parentElement.insertBefore(inp, a); inp.focus(); }
+      if (r) startRest(parseInt(r.dataset.rest, 10) || 120, r.dataset.name);
+    });
+    $('#rest-add').addEventListener('click', () => { tLeft += 30; tUI(); });
+    $('#rest-stop').addEventListener('click', () => { clearInterval(tInt); $('#rest-timer').classList.remove('on'); });
+
+    // Progreso
+    $('#ex-select').addEventListener('change', e => { ui.exName = e.target.value; renderProgress(); });
+    $('#ex-pills').addEventListener('click', e => { const b = e.target.closest('.pill'); if (!b) return; $$('#ex-pills .pill').forEach(p => p.classList.toggle('active', p === b)); ui.exMetric = b.dataset.metric; renderProgress(); });
+    $('#pr-grid').addEventListener('click', e => { const b = e.target.closest('[data-pr]'); if (!b) return; ui.exName = b.dataset.pr; renderProgress(); lenis ? lenis.scrollTo('#progreso') : 0; });
+
+    // Sistema
+    $('#prof-form').addEventListener('submit', e => {
+      e.preventDefault();
+      state.profile.phase = $('#prof-phase').value;
+      state.profile.heightCm = parseFloat($('#prof-height').value) || null;
+      state.profile.targetWeightKg = parseFloat($('#prof-target').value) || null;
+      state.profile.targetSteps = parseInt($('#prof-target-steps')?.value, 10) || 10000;
+      save(); renderHero(); renderMeasurements(); renderProgress(); toast('Perfil guardado');
+    });
+
+    // Cloud Sync (iPhone <-> PC)
+    $('#sync-pill')?.addEventListener('click', () => {
+      if (syncCfg.token && syncCfg.gistId) {
+        syncPull(false);
+      } else {
+        lenis ? lenis.scrollTo('#sync-card', { offset: -40 }) : $('#sync-card')?.scrollIntoView({ behavior: 'smooth' });
+        toast('Configura tu Sync Nube aquí ↓');
+      }
+    });
+
+    $('#sync-form')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const token = $('#sync-token').value.trim();
+      const gistId = $('#sync-gist-id').value.trim();
+      const hostUrl = $('#sync-host-url').value.trim();
+      if (!token) return toast('Pega tu GitHub Token con permiso gist');
+      syncCfg.token = token;
+      syncCfg.gistId = gistId;
+      syncCfg.hostUrl = hostUrl;
+      saveSyncCfg();
+      if (!gistId) {
+        await syncCreateGist();
+      } else {
+        await syncPull(false);
+      }
+    });
+
+    $('#btn-sync-disconnect')?.addEventListener('click', () => {
+      if (!confirm('¿Desconectar la sincronización en este dispositivo? (Tus datos locales NO se borran)')) return;
+      syncCfg = { token: '', gistId: '', hostUrl: syncCfg.hostUrl || '', lastSyncAt: 0, lastSyncedVersion: 0 };
+      saveSyncCfg();
+      renderSystem();
+      setSyncUI('idle');
+      toast('Sync desconectado');
+    });
+
+    const copyTxt = async (txt, okMsg) => {
+      try {
+        await navigator.clipboard.writeText(txt);
+        toast(okMsg);
+      } catch (_) {
+        window.prompt('Copia este enlace:', txt);
+      }
+    };
+
+    const resolveHostUrl = () => {
+      const inp = $('#sync-host-url')?.value.trim();
+      if (inp) {
+        syncCfg.hostUrl = inp;
+        saveSyncCfg();
+        return inp.replace(/#.*$/, '').replace(/\?.*$/, '');
+      }
+      if (location.protocol.startsWith('http')) return location.origin + location.pathname;
+      return '';
+    };
+
+    $('#btn-sync-magic')?.addEventListener('click', () => {
+      if (!syncCfg.token || !syncCfg.gistId) return toast('Primero conecta la nube');
+      const base = resolveHostUrl();
+      if (!base) return toast('Escribe arriba tu URL web (ej: https://tu-app.netlify.app)');
+      const payload = btoa(JSON.stringify({ t: syncCfg.token, g: syncCfg.gistId }));
+      const magicUrl = `${base}#sync=${encodeURIComponent(payload)}`;
+      copyTxt(magicUrl, '📱 Link Mágico copiado · ábrelo en Safari de tu iPhone');
+    });
+
+    $('#btn-sync-shortcut')?.addEventListener('click', () => {
+      const base = resolveHostUrl();
+      if (!base) return toast('Escribe arriba tu URL web (ej: https://tu-app.netlify.app)');
+      const shortcutUrl = `${base}?steps=`;
+      copyTxt(shortcutUrl, '⚡ URL para Atajos de iPhone copiada');
+    });
+
+    const autoPull = () => {
+      if (!syncCfg.token || !syncCfg.gistId) return;
+      if (Date.now() - lastPullTs < 15000) return;
+      syncPull(true);
+    };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoPull(); });
+    window.addEventListener('focus', autoPull);
+    const re = $('#routine-editor');
+    re.addEventListener('change', e => {
+      const f = e.target.dataset.f; if (!f) return;
+      const di = +e.target.closest('[data-di]').dataset.di, d = state.routine[di];
+      const row = e.target.closest('[data-ei]');
+      if (!row) { d[f] = e.target.value.trim() || d[f]; }
+      else {
+        const x = d.exercises[+row.dataset.ei];
+        if (f === 'bodyweight') x.bodyweight = e.target.checked;
+        else if (['sets', 'repMin', 'repMax', 'restSec'].includes(f)) x[f] = Math.max(1, parseInt(e.target.value, 10) || x[f]);
+        else x[f] = e.target.value.trim() || x[f];
+        if (x.repMax < x.repMin) x.repMax = x.repMin;
+      }
+      save(); renderWorkout(); renderProgress(); renderHero(); if (f === 'repMax' || f === 'repMin') renderSystem();
+    });
+    re.addEventListener('click', e => {
+      const a = e.target.closest('[data-addex]'), r = e.target.closest('[data-delex]');
+      if (a) { state.routine[+a.dataset.addex].exercises.push(ex(uid('ex_'), 'Nuevo ejercicio', 3, 8, 12, 120, 'Pecho')); save(); renderSystem(); renderWorkout(); renderProgress(); refreshLayout(); }
+      if (r) {
+        const [di, ei] = r.dataset.delex.split(':').map(Number), d = state.routine[di];
+        if (d.exercises.length <= 1) return toast('Debe quedar al menos 1 ejercicio');
+        const gone = d.exercises.splice(ei, 1)[0]; state.weeks.forEach(w => delete w.logs[gone.id]);
+        save(); renderSystem(); renderWorkout(); renderProgress(); renderHero(); refreshLayout();
+      }
+    });
+    $('#btn-export-json').addEventListener('click', () => dl(JSON.stringify(state, null, 2), `cut-tracker-${todayISO()}.json`, 'application/json'));
+    $('#btn-export-csv').addEventListener('click', () => {
+      const L = ['tipo,fecha_o_semana,dia,ejercicio,peso_kg,reps_cintura_cuello_biceps,pasos,walk_km,nota'];
+      sortedMeas().forEach(m => L.push(`medida,${m.date},,,${m.weight ?? ''},${m.waist ?? ''}|${m.neck ?? ''}|${m.biceps ?? ''},${m.steps ?? ''},${m.walkKm ?? ''},"${(m.note || '').replace(/"/g, '""')}"`));
+      (state.budgets || []).forEach(b => L.push(`presupuesto,${b.date},,,${b.weight ?? ''},${b.waist ?? ''}||${b.biceps ?? ''},,,"${(b.note || '').replace(/"/g, '""')}"`));
+      state.weeks.forEach(w => state.routine.forEach(d => d.exercises.forEach(x => { const l = w.logs[x.id]; if (l) L.push(`entreno,${w.date},${d.name},"${x.name}",${l.weight ?? ''},${(l.reps || []).join('|')},,,`); })));
+      dl(L.join('\n'), `cut-tracker-${todayISO()}.csv`, 'text/csv;charset=utf-8');
+    });
+    function dl(txt, name, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type })); a.download = name; a.click(); URL.revokeObjectURL(a.href); toast('Descargado'); }
+    $('#input-import').addEventListener('change', e => {
+      const f = e.target.files?.[0]; if (!f) return; const r = new FileReader();
+      r.onload = () => { try { const p = JSON.parse(r.result); if (!p.routine || !p.weeks) throw 0; state = normalizeState(p);
+        ui.weekId = state.weeks[state.weeks.length - 1].id; ui.dayId = state.routine[0]?.id; save(); renderAll(); toast('Datos importados'); } catch { toast('Archivo inválido'); } };
+      r.readAsText(f); e.target.value = '';
+    });
+    $('#btn-reset').addEventListener('click', () => {
+      if (!confirm('Se borrarán TODAS tus medidas y registros. ¿Empezar de 0?')) return;
+      state = defaultState(); ui.weekId = state.weeks[0].id; ui.dayId = state.routine[0].id; ui.exName = null; save(); resetMeasForm(); resetBudgetForm(); renderAll(); toast('Todo en cero');
+    });
+
+    let rs; window.addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { renderMeasChart(); renderProgress(); }, 160); });
+  }
+
+  /* ---------- Reloj, marquee, scroll, animaciones ---------- */
+  const tickClock = () => { const d = new Date(); $('#clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+  setInterval(tickClock, 1000); tickClock();
+
+  const words = ['Hipertrofia', 'Definición', 'Sobrecarga progresiva', 'Cero ruido', 'Mide', 'Anota', 'Supera'];
+  const strip = words.map(w => `<span class="px-6 md:px-10 flex items-center gap-6 md:gap-10">${w}<span class="text-signal serif-i font-normal">✦</span></span>`).join('');
+  $('#marquee').innerHTML = strip + strip;
+  const strip2 = [...words].reverse().map(w => `<span class="px-6 md:px-10 flex items-center gap-6 md:gap-10">${w}<span class="text-signal serif-i font-normal" style="-webkit-text-stroke:0">✦</span></span>`).join('');
+  $('#marquee2').innerHTML = strip2 + strip2;
+
+  let lenis = null;
+  const hasGsap = typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined';
+  if (typeof Lenis !== 'undefined') {
+    lenis = new Lenis({ duration: 1.15, easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smoothWheel: true });
+    lenis.on('scroll', ({ progress }) => { $('#progress-bar').style.transform = `scaleX(${progress})`; });
+    if (hasGsap) { lenis.on('scroll', ScrollTrigger.update); gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
+    else { const raf = t => { lenis.raf(t); requestAnimationFrame(raf); }; requestAnimationFrame(raf); }
+  } else {
+    window.addEventListener('scroll', () => { const h = document.documentElement; $('#progress-bar').style.transform = `scaleX(${h.scrollTop / ((h.scrollHeight - h.clientHeight) || 1)})`; }, { passive: true });
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[data-scroll]'); if (!a) return;
+    e.preventDefault(); const t = a.getAttribute('href');
+    lenis ? lenis.scrollTo(t === '#top' ? 0 : t, { offset: -20 }) : $(t).scrollIntoView({ behavior: 'smooth' });
+  });
+
+  function animate() {
+    if (!hasGsap) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || ui.skipLoader;
+    if (reduce) { $('#loader')?.remove(); return; }
+
+    // Loader / intro (más ágil en móvil)
+    const fast = matchMedia('(max-width: 767px)').matches;
+    const Ld = $('#loader'), ln = $('#loader-n'), lb = $('#loader-bar'), lo = { v: 0 };
+    lenis && lenis.stop();
+    gsap.timeline({ onComplete: () => { Ld.remove(); lenis && lenis.start(); } })
+      .to(lo, { v: 100, duration: fast ? 0.55 : 1.1, ease: 'power2.inOut', onUpdate: () => { ln.textContent = String(Math.round(lo.v)).padStart(3, '0'); lb.style.transform = `scaleX(${lo.v / 100})`; } })
+      .to('#loader-inner', { opacity: 0, y: -30, duration: fast ? .2 : .3 }, '+=.08')
+      .to(Ld, { yPercent: -100, duration: fast ? .55 : .8, ease: 'power4.inOut' }, '-=.05');
+
+    const dBase = fast ? 0.9 : 1.7;
+    gsap.from('.mask-line > span', { yPercent: 115, duration: 1.2, ease: 'power4.out', stagger: .12, delay: dBase });
+    gsap.from('[data-hero-meta] > *', { opacity: 0, y: -12, duration: .8, stagger: .08, delay: dBase + .25, ease: 'power2.out' });
+    gsap.from('#hero-stats > *', { opacity: 0, y: 30, duration: .9, stagger: .06, delay: dBase + .4, ease: 'power3.out' });
+    gsap.to('.hero-title-wrap', { yPercent: -14, ease: 'none', scrollTrigger: { trigger: '.hero-title-wrap', start: 'top 30%', end: 'bottom -40%', scrub: true } });
+
+    gsap.utils.toArray('[data-reveal]').forEach(el => gsap.from(el, { y: 60, opacity: 0, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true } }));
+    gsap.utils.toArray('.outline-num').forEach(el => gsap.fromTo(el, { yPercent: 18 }, { yPercent: -18, ease: 'none', scrollTrigger: { trigger: el, start: 'top bottom', end: 'bottom top', scrub: true } }));
+
+    // Botones magnéticos
+    if (matchMedia('(pointer:fine)').matches) $$('.magnetic').forEach(b => {
+      const qx = gsap.quickTo(b, 'x', { duration: .5, ease: 'power3.out' }), qy = gsap.quickTo(b, 'y', { duration: .5, ease: 'power3.out' });
+      b.addEventListener('mousemove', e => { const r = b.getBoundingClientRect(); qx((e.clientX - r.left - r.width / 2) * .32); qy((e.clientY - r.top - r.height / 2) * .45); });
+      b.addEventListener('mouseleave', () => { qx(0); qy(0); });
+    });
+  }
+
+  /* ---------- Init ---------- */
+  /* ---------- Extras: spotlight, scrollspy, count-up, cursor, orb ---------- */
+  let spotRaf = 0, spotEv = null;
+  document.addEventListener('mousemove', e => {
+    spotEv = e; if (spotRaf) return;
+    spotRaf = requestAnimationFrame(() => {
+      spotRaf = 0; const ev = spotEv, c = ev.target.closest && ev.target.closest('.cell');
+      if (c) { const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (ev.clientX - r.left) + 'px'); c.style.setProperty('--my', (ev.clientY - r.top) + 'px'); }
+    });
+  }, { passive: true });
+
+  if ('IntersectionObserver' in window) {
+    const links = $$('nav a[data-scroll]');
+    const io = new IntersectionObserver(es => es.forEach(en => {
+      if (en.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id));
+    }), { rootMargin: '-45% 0px -50% 0px' });
+    ['medidas', 'entrenar', 'progreso', 'sistema'].forEach(id => $('#' + id) && io.observe($('#' + id)));
+  }
+
+  const cntPrev = {};
+  function countUp() {
+    if (!hasGsap) return;
+    $$('#hero-stats .cnt').forEach((el, i) => {
+      const to = parseFloat(el.dataset.v), d = +el.dataset.d, key = el.closest('.cell').querySelector('.label').textContent, from = cntPrev[key] ?? 0; cntPrev[key] = to;
+      if (from === to) return;
+      const o = { v: from }; el.textContent = from.toFixed(d);
+      gsap.to(o, { v: to, duration: 1.5, ease: 'power3.out', delay: (from === 0 && $('#loader')) ? 2.6 : 0, onUpdate: () => { el.textContent = o.v.toFixed(d); } });
+    });
+  }
+  new MutationObserver(countUp).observe($('#hero-stats'), { childList: true });
+
+  function pointerFX() {
+    if (!hasGsap || !matchMedia('(pointer:fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.documentElement.classList.add('has-cursor');
+    const dot = $('#cursor'), ring = $('#cursor-ring');
+    const dx = gsap.quickTo(dot, 'x', { duration: .12, ease: 'power3' }), dy = gsap.quickTo(dot, 'y', { duration: .12, ease: 'power3' });
+    const rx = gsap.quickTo(ring, 'x', { duration: .5, ease: 'power3' }), ry = gsap.quickTo(ring, 'y', { duration: .5, ease: 'power3' });
+    window.addEventListener('mousemove', e => { dx(e.clientX); dy(e.clientY); rx(e.clientX); ry(e.clientY); }, { passive: true });
+    document.addEventListener('mouseover', e => ring.classList.toggle('big', !!(e.target.closest && e.target.closest('a, button, label, select, .cell, .day-tab, .pill'))));
+    const orb = $('.orb');
+    if (orb) {
+      const ox = gsap.quickTo(orb, 'x', { duration: 1.6, ease: 'power3' }), oy = gsap.quickTo(orb, 'y', { duration: 1.6, ease: 'power3' });
+      window.addEventListener('mousemove', e => { ox((e.clientX / innerWidth - .5) * -70); oy((e.clientY / innerHeight - .5) * -70); }, { passive: true });
+    }
+  }
+
+  generateAppleTouchIcon();
+  processIncomingUrl();
+  bind(); renderAll(); animate(); pointerFX(); countUp();
+  if (ui.measMetric !== 'weight') {
+    $$('#meas-pills .pill').forEach(p => p.classList.toggle('active', p.dataset.metric === ui.measMetric));
+    renderMeasChart();
+  }
+  if (syncCfg.token && syncCfg.gistId) syncPull(true);
+  if (!hasGsap) $('#loader')?.remove();
+})();
+</script>
+</body>
+</html>
